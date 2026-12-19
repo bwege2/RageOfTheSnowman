@@ -11,6 +11,7 @@ import { FightCamera } from './camera.ts';
 import { makeEnvironment } from './env.ts';
 import { FighterView } from './fighterView.ts';
 import type { Pipeline } from './pipeline.ts';
+import { Director } from './cine/director.ts';
 
 export interface SceneOpts { stage: StageId; heat?: number; voices?: [VoiceSet, VoiceSet] }
 const STATE_FX: Partial<Record<string, { vfx?: VfxKind; sfx?: SfxName; scale?: number; y?: number }>> = {
@@ -83,6 +84,7 @@ export class FightScene {
   /** dt: seconds of fight time (slow motion included), real: seconds of wall clock time */
   update(w: World, dt: number, real: number, time: number, alpha = 1): void {
     const [a, b] = w.f, frozen = w.freeze > 0;
+    this.director.update(w, dt, time);
     this.views[0].update(a, w, dt, time, frozen || a.hitstop > 0, alpha); this.views[1].update(b, w, dt, time, frozen || b.hitstop > 0, alpha);
     this.camera.update(a.x, a.y, b.x, b.y, real, time);
     audio.listenX = this.camera.state.x;
@@ -108,6 +110,8 @@ export class FightScene {
   /** two-tone impact frames */
   private impactFrames(n: number, color = 0x08101f) { this.impactT = n; this.pipeline.fx.impactColor.setHex(color); }
   darken(v: number) { this.darkWant = v; }
+  flash(v: number) { this.flashT = Math.max(this.flashT, v); }
+  readonly director = new Director(this);
 
   private projectiles(w: World, dt: number, time: number) {
     const live = new Set<number>();
@@ -285,6 +289,7 @@ export class FightScene {
   inCine = false;
 
   dispose(): void {
+    this.director.end();
     for (const id of Object.keys(this.loops)) this.loops[id]?.stop();
     this.loops = {}; for (const l of this.beams.values()) l.stop(); this.beams.clear();
     for (const q of this.projs.values()) { q.m.object.removeFromParent(); q.m.dispose?.(); } this.projs.clear();

@@ -4,6 +4,7 @@ import {
   LAND, LIGHT_STARTER, MASS, MAX_SEP, PARRY, PARRY_SCALE, PREJUMP, PUNISH, PUSH, PUSH_FRAMES, RAGE, RAGE_AT, RAGE_MAX, RUSH, RUSH_SCALE,
   SCALING, SNOW, STOP, THROW,
 } from './consts.ts';
+import { CINES } from './cines.ts';
 import { IN } from './types.ts';
 import type { Box, Btn, Fighter, FighterDef, GameEvent, HitDef, Move, On, ProjDef, Projectile, Slot, StateId, World } from './types.ts';
 import { hitTraits, projTraits, randomGift, tickTraits } from './traits.ts';
@@ -1037,11 +1038,6 @@ function startCine(w: World, a: Fighter, d: Fighter, h: HitDef, mv: Move) {
   a.x = clamp(a.x, -lim, lim); d.x = clamp(a.x + a.facing * gap, -lim - 0.6, lim + 0.6);
   emit(w, { e: 'cine', who: a.id, id: h.cine!, t: 0 });
 }
-/** timing of the cinematics: damage frames must match the choreography in src/render/cine */
-export const CINES: Record<string, { len: number; dmg: number; at: number[]; share: number[] }> = {
-  default: { len: 170, dmg: 4000, at: [40, 70, 100, 140], share: [0.15, 0.15, 0.2, 0.5] },
-};
-
 export function step(w: World, inA: number, inB: number): void {
   w.frame++; w.events.length = 0;
   const [a, b] = w.f;

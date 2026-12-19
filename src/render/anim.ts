@@ -110,7 +110,13 @@ export function findClip(...ids: string[]): Clip | null {
 export function moveClip(m: Move): Baked {
   const key = `${m.id}|${m.total}|${m.first}|${m.last}`;
   let b = cache.get(key);
-  if (!b) { const id = (m.clip ?? m.id).replace(/\+$/, ''); b = bake(findClip(id) ?? autoClip(m), m); cache.set(key, b); }
+  if (!b) {
+    const id = (m.clip ?? m.id).replace(/\+$/, ''), boss = /^(steve|guenther|bunny|santa|sun|ruprecht)\.(.+)$/.exec(id);
+    // a boss without a clip of his own borrows the bat's: steve.r.st -> r.bat.st, steve.b.st -> b.ball.st
+    const own = clips.get(id) ?? (boss ? null : findClip(id)), g = boss?.[2].split('.');
+    const loan = g && g.length === 2 ? clips.get(`${g[0]}.${g[0] === 'b' ? 'ball' : 'bat'}.${g[1]}`) : null;
+    b = bake(own ?? loan ?? autoClip(m), m); cache.set(key, b);
+  }
   return b;
 }
 export function stateClip(...ids: string[]): Baked {
