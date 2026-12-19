@@ -3,6 +3,7 @@
 import { addFrost, addPile, addRage, beginMove, defOf, endProj, heal, hurt, inCombo, inNeutral, moveOf, other, rand, setState, spawnProj } from './step.ts';
 import type { Fighter, HitDef, ProjDef, Projectile, World } from './types.ts';
 import { RAGE } from './consts.ts';
+import { FOE_PROJ } from './moves/bosses.ts';
 
 const say = (w: World, f: Fighter, id: string, v?: number) => { w.events.push({ e: 'trait', who: f.id, id, v }); };
 
@@ -47,6 +48,7 @@ export function tickTraits(w: World, f: Fighter) {
     setState(f, 'air'); f.vy = 0.135; f.g = d.jumpG; f.vx = f.facing * -0.012; f.airUsed = 0; f.airCombo = f.contact === 1 && o.state === 'airhit';
     w.events.push({ e: 'state', who: f.id, s: 'doublejump', x: f.x, y: f.y });
   }
+  if (f.state === 'attack' && mv?.script && f.hitstop === 0) scripts(w, f, o, mv.script, mv.first);
   if (d.mods.elfHelper && w.frame % 360 === (f.id ? 180 : 0) && f.hp > 0 && !inCombo(f)) { spawnProj(w, f, helperBall); say(w, f, 'elfhelper'); }
   if (!d.traits.length || f.hp <= 0) return;
 
@@ -99,6 +101,28 @@ export function tickTraits(w: World, f: Fighter) {
       if (w.phaseT % 30 === 0 && o.hp > 60 && o.state !== 'cine') { const m = 14 + f.phase * 11; o.hp = Math.max(1, o.hp - m); w.events.push({ e: 'melt', who: o.id, amt: m, x: o.x, y: 1 }); }
       break;
     }
+  }
+}
+
+/** boss moves that do not fit into tables */
+function scripts(w: World, f: Fighter, o: Fighter, script: string, first: number) {
+  const m = f.mt, lim = w.opts.wall - 0.4, at = Math.max(-lim, Math.min(lim, o.x));
+  if (script === 'chimney') {
+    // up through the roof, down through the chimney: follows the opponent until shortly before the impact
+    if (m < 10 || m > first) return;
+    f.vy = 0; f.g = 0; f.vx = 0;
+    if (m < 18) f.y = (m - 9) * 0.8;
+    else if (m < first - 6) { f.y = 8; if (m < first - 16) f.x += (at - f.x) * 0.22; }
+    else f.y = Math.max(0, ((first - m) / 6) * 6.5);
+    if (m === first) { f.y = 0; w.events.push({ e: 'state', who: f.id, s: 'slam', x: f.x, y: 0 }); }
+  } else if (script === 'burrow') {
+    if (m === 22) { const nx = o.x + (rand(w) < 0.5 ? -0.75 : 0.75); f.x = Math.max(-lim, Math.min(lim, nx)); f.facing = o.x >= f.x ? 1 : -1; say(w, f, 'burrow'); }
+  } else if (script === 'atfoe') {
+    if (m === first) { const p = FOE_PROJ[f.slot ?? '']; if (p) spawnProj(w, f, p, 0, at, p.y); }
+  } else if (script === 'drink') {
+    if (m === 52) { heal(w, f, 750); say(w, f, 'drink', 750); }
+  } else if (script === 'rain') {
+    if (m >= first && (m - first) % 5 === 0 && m < first + 55) { const p = FOE_PROJ.rain; spawnProj(w, f, p, 0, Math.max(-lim, Math.min(lim, o.x + (rand(w) - 0.5) * 3.6)), 4.6); }
   }
 }
 

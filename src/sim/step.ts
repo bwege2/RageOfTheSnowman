@@ -115,7 +115,7 @@ function moveX(w: World, f: Fighter, dx: number): number {
 }
 function massSpeed(w: World, f: Fighter): number {
   const m = clamp(f.hp / defOf(w, f).maxHp, 0, 1);
-  return (MASS.speedLow + (MASS.speedHigh - MASS.speedLow) * m) * (f.slow > 0 ? 0.72 : 1);
+  return (MASS.speedLow + (MASS.speedHigh - MASS.speedLow) * m) * (f.slow > 0 ? 0.72 : 1) * (1 + f.phase * 0.12);
 }
 function startPush(f: Fighter, dist: number, dir: 1 | -1, n = PUSH_FRAMES) { f.pushD = dist * dir; f.pushN = n; f.pushK = 0; }
 function tickPush(w: World, f: Fighter) {
@@ -745,7 +745,7 @@ function damage(w: World, a: Fighter, d: Fighter, h: HitDef, c: Ctx, extra: numb
   if (h.minScale) s = Math.max(s, h.minScale);
   s *= 1 + am.comboDmg * Math.min(d.combo, 10);
   const massA = clamp(a.hp / defOf(w, a).maxHp, 0, 1);
-  let x = (h.dmg + extra) * s * mul * am.dmg * dm.def * (MASS.dmgLow + (MASS.dmgHigh - MASS.dmgLow) * massA);
+  let x = (h.dmg + extra) * s * mul * am.dmg * dm.def * (MASS.dmgLow + (MASS.dmgHigh - MASS.dmgLow) * massA) * (1 + a.phase * 0.07);
   if (c.proj) x *= 1 + c.proj.v * 0.42;
   if (counter) x *= COUNTER.dmg + am.counterDmg;
   if (massA < RAGE_AT && am.lowHpDmg) x *= 1 + am.lowHpDmg;

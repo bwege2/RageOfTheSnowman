@@ -213,6 +213,8 @@ export interface FighterDef {
   half: number; tall: number;
   mods: Mods;
   traits: Trait[];
+  /** what the computer player should know about unusual move sets */
+  hints?: { zone?: Slot[]; ender?: Slot[]; anti?: Slot; approach?: Slot[]; heal?: Slot };
 }
 
 export type StateId =
