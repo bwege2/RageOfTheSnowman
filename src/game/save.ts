@@ -1,0 +1,47 @@
+// Progress and settings in localStorage. Works (without memory) when storage is blocked inside an iframe.
+import type { ArmId, BackId, BaseId, HatId, HeadId } from '../assets/contracts.ts';
+import type { Loadout } from '../sim/types.ts';
+import { STARTER } from '../sim/loadout.ts';
+import { PAD, PRESETS, type KeyMap, type PadMap } from './input.ts';
+
+export type PartKey = `arm:${ArmId}` | `head:${HeadId}` | `base:${BaseId}` | `back:${BackId}` | `hat:${HatId}`;
+export interface Settings {
+  lang: 'en' | 'de'; quality: 'auto' | 'low' | 'medium' | 'high'; shake: number; flashes: boolean; kg: boolean; hitboxes: boolean;
+  master: number; music: number; sfx: number; voice: number; difficulty: 0 | 1 | 2;
+  keys1: KeyMap; keys2: KeyMap; pad: PadMap; layout: 'wasd' | 'arrows' | 'custom'; fullscreen: boolean;
+}
+export interface Save {
+  v: 1;
+  coal: number; owned: PartKey[]; loadout: Loadout;
+  /** which parts are offered in the shop */
+  seen: string[];
+  runs: number; wins: number; best: number; bestLoop: number; kos: number; spent: number;
+  tutorial: boolean; firstFree: boolean; beaten: string[]; achievements: string[];
+  records: { combo: number; comboDmg: number; parries: number };
+  settings: Settings;
+}
+const KEY = 'rage-of-the-snowman-1';
+export const defaults = (): Save => ({
+  v: 1, coal: 0, owned: ['arm:twig', 'head:carrot', 'base:ball', 'back:scarf', 'hat:none'], loadout: { ...STARTER }, seen: [], runs: 0, wins: 0, best: 0, bestLoop: 0, kos: 0, spent: 0,
+  tutorial: false, firstFree: false, beaten: [], achievements: [], records: { combo: 0, comboDmg: 0, parries: 0 },
+  settings: {
+    lang: (globalThis.navigator?.language ?? 'en').toLowerCase().startsWith('de') ? 'de' : 'en', quality: 'auto', shake: 1, flashes: true, kg: false, hitboxes: false, master: 0.8, music: 0.55, sfx: 0.9, voice: 0.9, difficulty: 1,
+    keys1: structuredClone(PRESETS.wasd), keys2: structuredClone(PRESETS.numpad), pad: structuredClone(PAD), layout: 'wasd', fullscreen: false,
+  },
+});
+function read(): Save {
+  const d = defaults();
+  try {
+    const raw = localStorage.getItem(KEY); if (!raw) return d;
+    const s = JSON.parse(raw) as Partial<Save>;
+    return { ...d, ...s, records: { ...d.records, ...s.records }, loadout: { ...d.loadout, ...s.loadout }, settings: { ...d.settings, ...s.settings } };
+  } catch { return d; }
+}
+export let save: Save = read();
+let timer = 0;
+export function persist(): void {
+  clearTimeout(timer);
+  timer = globalThis.setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* private mode */ } }, 60) as unknown as number;
+}
+export function reset(): void { const s = save.settings; save = defaults(); save.settings = s; persist(); }
+export const owns = (k: PartKey): boolean => save.owned.includes(k);
