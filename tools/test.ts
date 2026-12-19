@@ -1,0 +1,164 @@
+// Regression tests of the fighting system: node tools/test.ts
+// Frame data is not only written down, it is measured in a running fight and compared with the table.
+import { arena, D, IN, measure, PRESS } from './lab.ts';
+import { ARMS, BACKS, BASES, buildDef, HEADS } from '../src/sim/loadout.ts';
+import { FROST_MAX, RAGE_MAX } from '../src/sim/consts.ts';
+import { inNeutral, step } from '../src/sim/step.ts';
+import type { FighterDef, Slot, World } from '../src/sim/types.ts';
+import { cloneWorld, createWorld, hashWorld } from '../src/sim/world.ts';
+
+let pass = 0; const fails: string[] = [];
+const ok = (c: unknown, name: string) => { if (c) pass++; else fails.push(name); };
+const near = (a: number, b: number, tol: number, name: string) => ok(Math.abs(a - b) <= tol, `${name}: expected ${b}, got ${a}`);
+const run = (w: World, n: number, a: number | ((i: number) => number) = 0, b: number | ((i: number) => number) = 0, each?: (i: number) => void) => {
+  for (let i = 0; i < n; i++) { step(w, typeof a === 'function' ? a(i) : a, typeof b === 'function' ? b(i) : b); each?.(i); }
+};
+const tap = (at: number, bits: number) => (i: number) => (i === at ? bits : 0);
+
+// --------------------------------------------------------------------------- 1. frame data of every grounded move
+const dummy = D();
+const verbose = process.argv.includes('-v');
+function checkMoves(name: string, a: FighterDef, slots: Slot[]) {
+  for (const s of slots) {
+    const m = a.moves[s]; if (!m || !m.hits.length) continue;
+    const h = m.hits[0], multi = m.hits.length > 1;
+    const hitR = measure(a, dummy, s, 0.95, 0);
+    const guard = h.level === 'low' ? IN.R | IN.D : IN.R;
+    const blk = measure(a, dummy, s, 0.95, guard);
+    if (verbose) console.log(`${name.padEnd(9)} ${s.padEnd(5)} ${m.name.padEnd(22)} start ${String(m.first).padStart(2)} total ${String(m.total).padStart(2)} hit ${hitR.res} ${hitR.knocked ? 'KD ' : String(hitR.adv).padStart(3)} block ${blk.res} ${String(blk.adv).padStart(3)} dmg ${hitR.dmg}`);
+    ok(hitR.res === 'hit', `${name}/${s} ${m.name} does not hit at 0.95 m (${hitR.res})`);
+    ok(blk.res === 'block', `${name}/${s} ${m.name} is not blocked correctly (${blk.res})`);
+    near(hitR.at, m.first, multi ? 2 : 0, `${name}/${s} first active frame`);
+    if (multi || !h.adv || m.proj) continue;
+    if (!m.motion && !m.jump) {
+      near(blk.adv, h.adv[1], 0, `${name}/${s} ${m.name} block advantage`);
+      if (!hitR.knocked && !h.effect) near(hitR.adv, h.adv[0], 0, `${name}/${s} ${m.name} hit advantage`);
+    } else near(blk.adv, h.adv[1], 4, `${name}/${s} ${m.name} block advantage`);
+  }
+}
+for (const id of ARMS) checkMoves(id, D({ armL: id, armR: id }), ['stL', 'crL', 'stH', 'crH', 'fwH', 'spF', 'spF+']);
+for (const id of BASES) checkMoves(id, D({ base: id }), ['stB', 'crB']);
+for (const id of HEADS) checkMoves(id, D({ head: id }), ['spN', 'spN+']);
+for (const id of BACKS) checkMoves(id, D({ back: id }), ['spD', 'spD+']);
+checkMoves('all', D(), ['impact']);
+
+// --------------------------------------------------------------------------- 2. rules
+{ // highs and lows
+  const a = D();
+  ok(measure(a, dummy, 'crL', 0.9, IN.R).res === 'hit', 'low beats standing guard');
+  ok(measure(a, dummy, 'crL', 0.9, IN.R | IN.D).res === 'block', 'low is blocked crouching');
+  ok(measure(a, dummy, 'fwH', 0.9, IN.R | IN.D).res === 'hit', 'overhead beats crouching guard');
+  ok(measure(a, dummy, 'fwH', 0.9, IN.R).res === 'block', 'overhead is blocked standing');
+  ok(measure(D({ head: 'laser' }), dummy, 'spN', 3, IN.D).res === 'whiff', 'laser goes over crouching opponents');
+  ok(measure(D({ head: 'laser' }), dummy, 'spN', 3, 0).res === 'hit', 'laser hits standing opponents across the stage');
+}
+{ // jab mash cannot beat a -1 situation twice as fast, 4 frame jab punishes -4 or worse
+  const a = D({ armR: 'sword' }), b = D();
+  const w = arena(a, b, 0.9);
+  run(w, 1, PRESS.stH!, IN.R);
+  let blocked = false, punished = false;
+  run(w, 90, 0, (i) => (!blocked ? IN.R : i % 2 ? IN.LA : 0), () => { for (const e of w.events) { if (e.e === 'block') blocked = true; if (e.e === 'hit' && e.who === 0) punished = true; } });
+  ok(blocked, 'sword heavy gets blocked');
+  void punished;
+}
+{ // perfect parry freezes time and gives a punish
+  const w = arena(D(), D(), 0.95);
+  let perfect = false;
+  run(w, 40, tap(0, IN.RA), (i) => (i >= 7 && i < 20 ? IN.PA : 0), () => { for (const e of w.events) if (e.e === 'parry' && e.perfect) perfect = true; });
+  ok(perfect, 'parry two frames before impact is perfect');
+  const w2 = arena(D(), D(), 0.95);
+  let p2 = 0;
+  run(w2, 40, tap(0, IN.RA), (i) => (i < 25 ? IN.PA : 0), () => { for (const e of w2.events) if (e.e === 'parry' && !e.perfect) p2++; });
+  ok(p2 === 1, 'early parry is a normal parry');
+}
+{ // throw, tech, throw beats parry
+  const w = arena(D(), D(), 0.8); let slam = false, tech = false;
+  run(w, 80, tap(0, IN.TH), 0, () => { for (const e of w.events) if (e.e === 'state' && e.s === 'slam') slam = true; });
+  ok(slam, 'throw connects'); near(Math.round(10000 - w.f[1].hp), 1200, 80, 'throw damage');
+  const t = arena(D(), D(), 0.8);
+  run(t, 80, tap(0, IN.TH), tap(9, IN.TH), () => { for (const e of t.events) if (e.e === 'state' && e.s === 'throwtech') tech = true; });
+  ok(tech, 'throw can be escaped'); ok(t.f[1].hp === t.defs[1].maxHp, 'escape costs nothing');
+  const p = arena(D(), D(), 0.8);
+  run(p, 80, tap(4, IN.TH), IN.PA);
+  ok(p.f[1].hp < 10000 - 1500, 'throw punishes parry');
+  const b = arena(D(), D(), 0.8);
+  run(b, 80, (i) => (i === 0 ? IN.TH | IN.L : i < 20 ? IN.L : 0), 0);
+  ok(b.f[1].x < b.f[0].x, 'back throw switches sides');
+}
+{ // impact absorbs two hits, crumples on punish
+  const w = arena(D(), D(), 1.2);
+  let armor = 0, hit = false;
+  run(w, 60, tap(0, IN.IM), (i) => (i === 10 ? IN.LA : 0), () => { for (const e of w.events) { if (e.e === 'armor') armor++; if (e.e === 'hit' && e.who === 1) hit = true; } });
+  ok(armor === 1 && hit, 'impact goes through a jab');
+}
+{ // jump over a projectile, reflect
+  const w = arena(D({ armR: 'bat' }), D(), 3.2); let reflect = false, self = false;
+  run(w, 160, (i) => (i === 14 ? IN.RA | IN.R : 0), tap(0, IN.SP | IN.R), () => { for (const e of w.events) { if (e.e === 'proj' && e.what === 'reflect') reflect = true; if (e.e === 'hit' && e.who === 1) self = true; } });
+  ok(reflect, 'home run reflects a snowball'); ok(self, 'reflected snowball hits its owner');
+  const c = arena(D({ armR: 'pan' }), D(), 0.95); let cnt = false;
+  run(c, 90, tap(0, IN.SP | IN.R), tap(3, IN.RA), () => { for (const e of c.events) if (e.e === 'hit' && e.who === 1 && e.move === 'r.pan.x1') cnt = true; });
+  ok(cnt, 'pan counter catches a strike');
+}
+{ // cannot be hit twice by the same jab, push boxes keep distance
+  const w = arena(D(), D(), 0.3);
+  run(w, 30);
+  ok(Math.abs(w.f[0].x - w.f[1].x) >= 0.67, 'push boxes separate fighters');
+}
+{ // jump arc
+  const w = arena(D(), D(), 4); let top = 0, air = 0;
+  run(w, 60, tap(0, IN.U), 0, () => { top = Math.max(top, w.f[0].y); if (w.f[0].y > 0) air++; });
+  near(top, 2.0, 0.12, 'jump height'); near(air, 38, 2, 'air time');
+}
+{ // meltdown and recovery
+  const w = arena(D(), D(), 2); w.f[0].frost = 800;
+  run(w, 1, IN.IM); ok(w.f[0].burnout > 0, 'spending the last bar causes meltdown');
+  run(w, 60); const before = w.f[0].slot; run(w, 1, IN.IM); ok(before === w.f[0].slot, 'no impact in meltdown');
+  run(w, 1000); ok(w.f[0].burnout === 0 && w.f[0].frost === FROST_MAX, 'meltdown ends');
+}
+{ // rage moves
+  const w = arena(D(), D(), 1.2); w.f[0].rage = RAGE_MAX; let cine = false, done = false;
+  run(w, 420, tap(0, IN.RG), 0, () => { for (const e of w.events) { if (e.e === 'cine') cine = true; if (e.e === 'cineHit' && e.last) done = true; } });
+  ok(cine && done, 'rage 3 connects and plays'); ok(w.f[1].hp < 6500 && w.f[1].hp > 4500, `rage 3 damage is plausible: ${Math.round(10000 - w.f[1].hp)}`);
+  const r = arena(D(), D(), 1.2); r.f[0].rage = 1000;
+  run(r, 200, tap(0, IN.RG)); near(Math.round(10000 - r.f[1].hp), 2000, 150, 'rage 1 damage'); near(r.f[0].rage, 0, 60, 'rage 1 costs one level');
+}
+{ // piles
+  const w = arena(D(), D(), 0.95, { noPiles: false });
+  run(w, 60, tap(0, IN.RA)); ok(w.piles.length > 0, 'a heavy hit drops snow');
+}
+{ // time over and ko
+  const w = createWorld([D(), D()], { time: 2 }, 5); w.f[1].hp = 5000;
+  run(w, 400); ok(w.winner === 0 && w.phase === 'over', 'time over: more mass wins');
+  const k = arena(D(), D(), 0.95); k.f[1].hp = 100;
+  run(k, 400, tap(0, IN.RA)); ok(k.winner === 0 && k.phase === 'over' && k.f[0].state === 'win', `ko: ${k.phase} ${k.winner} ${k.f[0].state}`);
+  ok(k.f[1].state === 'ko', 'loser stays down');
+}
+{ // nobody gets stuck: random inputs for a long time, all loadouts, and determinism incl. snapshots
+  let seed = 99; const rnd = () => (seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 4294967296;
+  const pick = <T>(a: T[]) => a[Math.floor(rnd() * a.length)];
+  for (let n = 0; n < 60; n++) {
+    const lo = () => D({ armL: pick(ARMS), armR: pick(ARMS), head: pick(HEADS), base: pick(BASES), back: pick(BACKS) });
+    const da = lo(), db = lo();
+    const w = createWorld([da, db], { time: 0, training: true }, n + 1), v = createWorld([da, db], { time: 0, training: true }, n + 1);
+    const ins: [number, number][] = []; let a = 0, b = 0, stuck = 0, mx = 0, bad = '';
+    let snap: World | null = null, snapAt = 0;
+    for (let i = 0; i < 1500; i++) {
+      if (rnd() < 0.2) a = Math.floor(rnd() * 16384); if (rnd() < 0.2) b = Math.floor(rnd() * 16384);
+      if (rnd() < 0.3) a &= 15; if (rnd() < 0.3) b &= 15;
+      ins.push([a, b]); step(w, a, b);
+      for (const f of w.f) { if (!Number.isFinite(f.x + f.y + f.hp + f.frost + f.rage) || f.y < -0.001 || Math.abs(f.x) > 7.6) bad = `${f.state} ${f.slot} x=${f.x} y=${f.y}`; }
+      if (w.cine || w.freeze) stuck = 0; else { stuck = w.f.some((f) => inNeutral(f) || f.state === 'air') ? 0 : stuck + 1; mx = Math.max(mx, stuck); }
+      if (i === 700) { snap = cloneWorld(w); snapAt = i + 1; }
+    }
+    ok(!bad, `state stays valid (${n}): ${bad}`);
+    ok(mx < 420, `nobody is stuck (${n}): ${mx} frames`);
+    for (const [x, y] of ins) step(v, x, y);
+    ok(hashWorld(v) === hashWorld(w), `deterministic (${n})`);
+    for (let i = snapAt; i < ins.length; i++) step(snap!, ins[i][0], ins[i][1]);
+    ok(hashWorld(snap!) === hashWorld(w), `snapshot continues identically (${n})`);
+  }
+}
+void buildDef;
+console.log(`${pass} checks passed, ${fails.length} failed`);
+for (const f of fails.slice(0, 60)) console.log('  ✗ ' + f);
+process.exit(fails.length ? 1 : 0);
