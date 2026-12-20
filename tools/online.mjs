@@ -1,0 +1,28 @@
+#!/usr/bin/env node
+// Two tabs of one browser play an online duel against each other (BroadcastChannel instead of WebRTC, no network).
+//   node tools/online.mjs [lag in ms]      screenshots go to .work/net_*.png
+import { chromium } from 'playwright-core';
+import { mkdirSync, rmdirSync } from 'node:fs';
+const lag = Number(process.argv[2] ?? 80), base = 'http://127.0.0.1:5199'; let lock = '';
+while (!lock) { for (const l of ['.work/shot.lock0', '.work/shot.lock1']) { try { mkdirSync(l); lock = l; break; } catch { /* taken */ } } if (!lock) await new Promise((r) => setTimeout(r, 300)); }
+process.on('exit', () => { try { rmdirSync(lock); } catch { /* gone */ } });
+const browser = await chromium.launch({ executablePath: '/usr/bin/chromium-browser', headless: true, args: ['--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu', '--mute-audio', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows'] });
+const ctx = await browser.newContext({ viewport: { width: 800, height: 450 } }), log = []; let bad = 0;
+const check = (n, ok, x = '') => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${n} ${x}`); };
+try {
+  const [A, B] = await Promise.all([0, 1].map(async (i) => { const p = await ctx.newPage(); p.on('pageerror', (e) => log.push(`${'AB'[i]} ${e.message}`)); p.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') log.push(`${'AB'[i]} ${m.text()}`); }); await p.goto(`${base}/?go=online&net=tabs&lag=${lag}&lang=${i ? 'de' : 'en'}&wait=0`); await p.waitForFunction(() => window.__ready === true, null, { timeout: 40000 }); return p; }));
+  await A.locator('.entry').first().click(); await A.waitForFunction(() => /^[A-Z]{4}$/.test(document.querySelector('.code')?.textContent ?? '')); const code = await A.locator('.code').textContent(); check('room opened', !!code, code);
+  await B.locator('.entry').nth(1).click(); await B.waitForSelector('.codeb'); await B.keyboard.type(code, { delay: 40 });
+  await Promise.all([A, B].map((p) => p.waitForSelector('.lobby', { timeout: 15000 }))); check('both in the lobby', true);
+  await A.waitForTimeout(1500); await B.keyboard.press('KeyT', { delay: 60 }); await A.waitForTimeout(500); await A.screenshot({ path: '.work/net_lobby.png' });
+  // the last row is "ready": one step up from the first
+  await Promise.all([A, B].map(async (p) => { await p.keyboard.press('KeyW', { delay: 60 }); await p.waitForTimeout(150); await p.evaluate(() => { auto.level = 0.8; }); await p.keyboard.press('KeyJ', { delay: 60 }); }));
+  await Promise.all([A, B].map((p) => p.waitForFunction(() => app.mode?.w?.phase === 'fight', null, { timeout: 30000 }))); check('fight runs on both sides', true);
+  await A.waitForTimeout(6000); await Promise.all([A.screenshot({ path: '.work/net_a.png' }), B.screenshot({ path: '.work/net_b.png' })]);
+  const stat = (p) => p.evaluate(() => { const s = __room.session; return { cur: s.cur, rtt: Math.round(s.rtt), rollbacks: s.rollbacks, deepest: s.maxBack, stalls: s.stalls, ahead: +s.ahead.toFixed(2) }; });
+  console.log('     A', JSON.stringify(await stat(A)), '\n     B', JSON.stringify(await stat(B)));
+  await Promise.all([A, B].map((p) => p.waitForSelector('.duel-end', { timeout: 240000 }))); const end = await Promise.all([A, B].map((p) => p.evaluate(() => [...__room.wins].join(':')))); check('same score on both sides', end[0] === end[1], end.join(' / ')); await B.screenshot({ path: '.work/net_end.png' });
+  await Promise.all([A, B].map((p) => p.locator('.duel-end .btn').first().click())); await Promise.all([A, B].map((p) => p.waitForFunction(() => __room.wins.join() === '0,0' && app.mode?.w?.phase === 'fight', null, { timeout: 30000 }))); check('rematch', true);
+  await B.close(); await A.waitForSelector('.dialog', { timeout: 30000 }); check('the one who stays is told', true, await A.locator('.dialog h2').textContent());
+} catch (e) { bad++; console.log('FAIL', e.message.split('\n')[0]); } finally { if (log.length) console.log([...new Set(log)].slice(0, 12).join('\n')); await browser.close(); }
+process.exit(bad ? 1 : 0);

@@ -22,7 +22,7 @@ import { onlineScreen } from './online.ts';
 
 export const STAGES: [StageId, T, MusicName][] = [['yard', tr('Front Yard', 'Vorgarten'), 'yard'], ['market', tr('Christmas Market', 'Weihnachtsmarkt'), 'market'], ['factory', tr('Santa\'s Workshop', 'Santas Werkstatt'), 'factory'], ['summit', tr('Climate Summit', 'Klimagipfel'), 'summit'], ['basement', tr('Ruprecht\'s Basement', 'Ruprechts Keller'), 'ruprecht'], ['training', tr('The Freezer', 'Die Tiefkühltruhe'), 'training']];
 const HATS = ['none', 'tophat', 'santa', 'cone', 'chef', 'ushanka', 'party', 'beer', 'crown', 'halo', 'viking', 'propeller', 'headset', 'bucket', 'duck'] as const;
-const LISTS = { armR: ARMS, armL: ARMS, head: HEADS, base: BASES, back: BACKS, hat: HATS } as const;
+export const LISTS = { armR: ARMS, armL: ARMS, head: HEADS, base: BASES, back: BACKS, hat: HATS } as const;
 const LABEL: Record<keyof Loadout, T> = { armR: tr('Right arm', 'Rechter Arm'), armL: tr('Left arm', 'Linker Arm'), head: tr('Head', 'Kopf'), base: tr('Bottom', 'Unterteil'), back: tr('Back', 'Rücken'), hat: tr('Hat', 'Hut') };
 const ROWS = ['who', 'armR', 'armL', 'head', 'base', 'back', 'hat', 'random', 'ready'] as const;
 type Row = (typeof ROWS)[number];
@@ -71,18 +71,29 @@ export class Picker {
 const mem: { picks: [Pick, Pick]; stage: number; best: number; level: number } = { picks: [{ who: 'own', load: { ...STARTER } }, { who: 'own', load: randomLoadout() }], stage: 0, best: 2, level: 2 };
 const LEVELS: [number, T][] = [[0.12, tr('Garden gnome', 'Gartenzwerg')], [0.35, tr('Neighbour', 'Nachbar')], [0.55, tr('Bouncer', 'Türsteher')], [0.78, tr('Debt collector', 'Inkasso')], [1, tr('Tax office', 'Finanzamt')]];
 
+/** both fighters of a setup screen in 3D; follows the pickers */
+export class Pair {
+  show!: Show; private picks: [Pick, Pick]; private sig: string[] = []; private dirty = 0; private building = false;
+  constructor(picks: [Pick, Pick]) { this.picks = picks; }
+  private defs(): [FighterDef, FighterDef] { return [pickDef(this.picks[0], 'P1'), pickDef(this.picks[1], 'P2')]; }
+  async build(): Promise<void> {
+    this.building = true; this.sig = this.picks.map((p) => JSON.stringify(p)); const old = this.show as Show | undefined, n = await Show.create('training', this.defs());
+    if (old && app.mode !== old) { n.dispose(); return; }
+    this.show = n; app.setMode(n); n.actor(0, { x: -0.95, facing: 1 }); n.actor(1, { x: 0.95, facing: -1 }); n.shot({ x: 0, y: 0.92, dist: 5.2, yaw: 0, pitch: 2 }, 5, true); this.building = false;
+  }
+  touch(): void { this.dirty = 0.12; }
+  frame(dt: number): void {
+    if (this.dirty <= 0) return; this.dirty -= dt; if (this.dirty > 0) return; if (this.building) { this.dirty = 0.1; return; }
+    // parts are swapped live, another body needs a new model
+    const now = this.picks.map((p) => JSON.stringify(p)), old = this.sig; if (now[0] === old[0] && now[1] === old[1]) return;
+    if (this.picks.every((p, i) => p.who === 'own' && JSON.parse(old[i]).who === 'own')) { this.defs().forEach((d, i) => { if (now[i] !== old[i]) this.show.equip(i as 0 | 1, d); }); this.sig = now; return; }
+    void this.build();
+  }
+}
 export async function versusSetup(cpu: boolean): Promise<Screen> {
   if (mem.picks[0].who === 'own' && mem.picks[0].load.armR === 'twig') mem.picks[0].load = { ...save.loadout };
-  const name = ['P1', 'P2'], defs = (): [FighterDef, FighterDef] => [pickDef(mem.picks[0], name[0]), pickDef(mem.picks[1], name[1])];
-  let show = await Show.create('training', defs()); app.setMode(show); void audio.music('title'); let dirty = 0, sig = [JSON.stringify(mem.picks[0]), JSON.stringify(mem.picks[1])], building = false;
-  const stand = () => { show.actor(0, { x: -0.95, facing: 1 }); show.actor(1, { x: 0.95, facing: -1 }); show.shot({ x: 0, y: 0.92, dist: 5.2, yaw: 0, pitch: 2 }, 5, true); }; stand();
-  const P = [new Picker(0, mem.picks[0], () => { dirty = 0.12; }, t(tr('PLAYER 1', 'SPIELER 1'))), new Picker(1, mem.picks[1], () => { dirty = 0.12; }, cpu ? t(tr('COMPUTER', 'COMPUTER')) : t(tr('PLAYER 2', 'SPIELER 2')))] as const;
-  const refresh = async () => {
-    // parts are swapped live, another body needs a new model
-    const now = mem.picks.map((p) => JSON.stringify(p)); if (building || (now[0] === sig[0] && now[1] === sig[1])) return;
-    if (mem.picks.every((p, i) => p.who === 'own' && JSON.parse(sig[i]).who === 'own')) { defs().forEach((d, i) => { if (now[i] !== sig[i]) show.equip(i as 0 | 1, d); }); sig = now; return; }
-    building = true; sig = now; const n = await Show.create('training', defs()); if (app.mode === show) { show = n; app.setMode(n); stand(); } else n.dispose(); building = false;
-  };
+  const pair = new Pair(mem.picks); await pair.build(); void audio.music('title');
+  const P = [new Picker(0, mem.picks[0], () => pair.touch(), t(tr('PLAYER 1', 'SPIELER 1'))), new Picker(1, mem.picks[1], () => pair.touch(), cpu ? t(tr('COMPUTER', 'COMPUTER')) : t(tr('PLAYER 2', 'SPIELER 2')))] as const;
   const bar = div('vs-bar'); let level = mem.level;
   const drawBar = () => {
     const c = (l: string, v: string, f: (d: 1 | -1) => void) => h('button', { class: 'vs-opt', click: () => { f(1); audio.sfx('ui_tick'); drawBar(); } }, span('pl', l), h('b', null, v));
@@ -96,7 +107,7 @@ export async function versusSetup(cpu: boolean): Promise<Screen> {
     frame: (dt) => {
       if (app.busy || app.top !== s || started) return;
       if (cpu) { turn = P[0].ready ? 1 : 0; P[turn].poll(devices(0, false), dt); P[1 - turn as 0 | 1].el.classList.add('wait'); P[turn].el.classList.remove('wait'); } else { P[0].poll(devices(0, true), dt); P[1].poll(devices(1, true), dt); }
-      input.endTick(); if (dirty > 0) { dirty -= dt; if (dirty <= 0) void refresh(); }
+      input.endTick(); pair.frame(dt);
       if (P[0].ready && P[1].ready) { started = true; audio.sfx('ui_start'); setTimeout(() => void duel({ picks: structuredClone(mem.picks), cpu: cpu ? LEVELS[level][0] : -1, stage: mem.stage, best: mem.best, wins: [0, 0] }), 350); }
     },
   };

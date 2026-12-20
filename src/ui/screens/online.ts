@@ -1,10 +1,188 @@
-// Placeholder until the net code exists.
-import { t, tr } from '../../game/lang.ts';
+// Online duels: room code or any stranger, a lobby for both, fights with rollback, rematch, insults.
+import { audio } from '../../audio/engine.ts';
+import { input } from '../../game/input.ts';
+import { t, tr, type T } from '../../game/lang.ts';
+import { FOES, opponent } from '../../game/opponents.ts';
+import { persist, save } from '../../game/save.ts';
+import { INSULTS, nameOf, randomName, type NameId } from '../../net/insults.ts';
+import { anybody, CODE_LETTERS, host, join, LinkError, type Link, type Msg, type NetError } from '../../net/link.ts';
+import { Rollback, type Packet } from '../../net/rollback.ts';
+import { IN, type Loadout, type World } from '../../sim/types.ts';
+import { STARTER } from '../../sim/loadout.ts';
 import { app, type Screen } from '../app.ts';
-import { div, h } from '../dom.ts';
+import { cap, div, h, span } from '../dom.ts';
+import { FightMode } from '../fightMode.ts';
+import { icon } from '../icon.ts';
+import { devices, dummy, Human } from '../players.ts';
 import { menuScreen } from './menu.ts';
+import { LISTS, Pair, pickDef, Picker, roster, STAGES, type Pick } from './versus.ts';
+
+/** raise this whenever the simulation changes: two versions would drift apart */
+export const NET_VERSION = 1;
+const INTRO = 150;
+const ERR: Record<NetError, T> = {
+  nobody: tr('Nobody there. Check the code, or your friendships.', 'Da ist niemand. Prüf den Code oder deine Freundschaften.'),
+  broker: tr('The matchmaking server does not answer. It is probably on the Christmas market.', 'Der Vermittlungsserver antwortet nicht. Vermutlich ist er auf dem Weihnachtsmarkt.'),
+  busy: tr('This room is taken. Somebody was faster.', 'Der Raum ist belegt. Jemand war schneller.'),
+  blocked: tr('Your browser forbids direct connections. It means well.', 'Dein Browser verbietet Direktverbindungen. Er meint es gut.'),
+};
+const fail = (e: unknown) => app.ask(t(tr('FROZEN SOLID', 'EINGEFROREN')), t(ERR[(e as LinkError).why] ?? ERR.broker), [['OK', () => {}]]);
+const legal = (p: unknown): Pick => {
+  const x = (p ?? {}) as Partial<Pick>, who = typeof x.who === 'string' && (x.who === 'own' || x.who in FOES || roster().includes(x.who) || isFoe(x.who)) ? x.who : 'own', load = { ...STARTER } as Loadout;
+  for (const k of Object.keys(LISTS) as (keyof Loadout)[]) { const v = x.load?.[k]; if (typeof v === 'string' && (LISTS[k] as readonly string[]).includes(v)) (load as unknown as Record<string, string>)[k] = v; }
+  return { who, load };
+};
+const isFoe = (id: string) => { try { return !!opponent(id); } catch { return false; } };
+
+// ------------------------------------------------------------------------------------------------ finding somebody
 
 export async function onlineScreen(): Promise<Screen> {
-  const s: Screen = { el: div('scr online', div('panel dialog', h('h2', null, 'ONLINE'), h('p', null, t(tr('The cable is still frozen.', 'Das Kabel ist noch eingefroren.'))), h('button', { class: 'btn is-first', click: () => void app.go(() => menuScreen()) }, t(tr('Back', 'Zurück'))))), back: () => void app.go(() => menuScreen()) };
+  save.nick ??= randomName(); const pair = new Pair([{ who: 'own', load: save.loadout }, { who: 'frostine', load: save.loadout }]); await pair.build(); pair.show.actor(0, { x: 1.35, z: 0.4, facing: -1 }); pair.show.actor(1, { x: 3.2, z: -1.6, facing: -1 }); pair.show.shot({ x: -0.2, y: 1.0, dist: 5.2, yaw: 8, pitch: 2 }, 5, true); void audio.music('title');
+  const nick = h('b', null, t(nameOf(save.nick)));
+  const e = (n: T, sub: T, ic: string, f: () => void, first = false) => h('button', { class: `entry${first ? ' is-first' : ''}`, click: () => { audio.sfx('ui_select'); f(); } }, h('i', { class: 'ic', html: icon(ic) }), h('span', null, t(n)), h('small', null, t(sub)));
+  const s: Screen = {
+    el: div('scr sub online', div('menu', h('h2', null, 'ONLINE'),
+      e(tr('Open a room', 'Raum eröffnen'), tr('You get four letters. Shout them at a friend.', 'Du bekommst vier Buchstaben. Brüll sie einem Freund zu.'), 'lock', () => app.push(hostScreen()), true),
+      e(tr('Enter a code', 'Code eingeben'), tr('Somebody shouted at you', 'Dir hat jemand was zugebrüllt'), 'fist_right', () => app.push(joinScreen())),
+      e(tr('Any stranger', 'Irgendwer'), tr('First come, first punched', 'Wer zuerst kommt, kriegt zuerst'), 'online', () => app.push(strangerScreen())),
+      h('button', { class: 'entry nick', click: () => { save.nick = randomName(); persist(); nick.textContent = t(nameOf(save.nick)); audio.sfx('ui_perk'); } }, h('i', { class: 'ic', html: icon('star') }), h('span', null, nick), h('small', null, t(tr('That is you. Press for a worse name.', 'Das bist du. Drücken für einen schlimmeren Namen.')))),
+      e(tr('Back', 'Zurück'), tr('People are exhausting', 'Menschen sind anstrengend'), 'arrow', () => void app.go(() => menuScreen()))),
+      div('net-note', t(tr('Direct connection between both browsers: your opponent could find out your IP address. No chat, no accounts, no data kept.', 'Direktverbindung zwischen beiden Browsern: Dein Gegner könnte deine IP-Adresse herausfinden. Kein Chat, kein Konto, nichts wird gespeichert.')))),
+    back: () => void app.go(() => menuScreen()),
+  };
   return s;
 }
+const waitBox = (title: T, body: (Node | string)[], cancel: () => void): Screen => ({ el: div('scr modal net-wait', div('panel dialog', h('h2', null, t(title)), ...body, div('snowload', h('i'), h('i'), h('i')), div('row', h('button', { class: 'btn is-first', click: cancel }, t(tr('Cancel', 'Abbrechen')))))), back: cancel });
+function hostScreen(): Screen {
+  let stop = () => {}, gone = false; const code = div('code', '····'), hint = h('p', null, t(tr('Getting letters ...', 'Buchstaben werden geholt ...')));
+  const s = waitBox(tr('YOUR ROOM', 'DEIN RAUM'), [code, hint], () => { gone = true; stop(); app.close(s); });
+  void (async () => {
+    try { const w = await host(); if (gone) { w.cancel(); return; } stop = () => w.cancel(); code.textContent = w.code; hint.textContent = t(tr('Tell somebody. Waiting for a victim.', 'Weitersagen. Warte auf ein Opfer.')); const l = await w.link; if (!gone) new Room(l).lobby(); } catch (e) { if (!gone) { app.close(s); fail(e); } }
+  })();
+  return s;
+}
+function strangerScreen(): Screen {
+  const ctl = new AbortController(), hint = h('p', null, t(tr('Looking for somebody who is bored, too ...', 'Suche jemanden, dem auch langweilig ist ...')));
+  const s = waitBox(tr('ANY STRANGER', 'IRGENDWER'), [hint], () => { ctl.abort(); app.close(s); });
+  anybody(() => { hint.textContent = t(tr('Nobody here yet. You are first in the queue. Congratulations.', 'Noch keiner da. Du bist Erster in der Schlange. Glückwunsch.')); }, ctl.signal).then((l) => { if (ctl.signal.aborted) l.close(); else new Room(l).lobby(); }, (e) => { if (!ctl.signal.aborted) { app.close(s); fail(e); } });
+  return s;
+}
+function joinScreen(): Screen {
+  const val = [0, 0, 0, 0].map(() => ''); let at = 0, busy = false; const box = val.map((_, i) => h('div', { class: 'codeb', click: () => { at = i; draw(); } })), hint = h('p', null, t(tr('Type it, or use up and down.', 'Eintippen oder mit hoch und runter drehen.')));
+  const draw = () => box.forEach((b, i) => { b.textContent = val[i] || '_'; b.classList.toggle('on', i === at); });
+  const go = async () => { if (busy || val.some((x) => !x)) { audio.sfx('ui_deny'); return; } busy = true; hint.textContent = t(tr('Knocking ...', 'Klopfe an ...')); try { const l = await join(val.join('')); if (app.top === s) new Room(l).lobby(); else l.close(); } catch (e) { hint.textContent = t(ERR[(e as LinkError).why] ?? ERR.broker); audio.sfx('ui_deny'); } busy = false; };
+  const turn = (d: number) => { const k = CODE_LETTERS.indexOf(val[at]); val[at] = CODE_LETTERS[(k + d + CODE_LETTERS.length) % CODE_LETTERS.length]; audio.sfx('ui_tick'); draw(); };
+  const key = (e: KeyboardEvent) => {
+    if (app.top !== s || e.ctrlKey || e.metaKey) return; const c = e.key.toUpperCase();
+    if (/^[A-Z0-9]$/.test(c)) { e.stopImmediatePropagation(); e.preventDefault(); if (CODE_LETTERS.includes(c)) { val[at] = c; at = Math.min(3, at + 1); audio.sfx('ui_tick'); draw(); if (val.every((x) => x)) void go(); } else audio.sfx('ui_deny'); }
+    if (e.key === 'Backspace') { e.stopImmediatePropagation(); e.preventDefault(); if (!val[at] && at > 0) at--; val[at] = ''; draw(); }
+  };
+  const s: Screen = {
+    el: div('scr modal net-wait', div('panel dialog', h('h2', null, t(tr('WHICH ROOM?', 'WELCHER RAUM?'))), div('code', ...box), hint, div('row', h('button', { class: 'btn big is-first', click: () => void go() }, t(tr('Knock', 'Anklopfen'))), h('button', { class: 'btn', click: () => app.close(s) }, t(tr('Back', 'Zurück')))))),
+    nav: (n) => { if (n === 'up' || n === 'down') { turn(n === 'up' ? 1 : -1); return true; } if (n === 'left' || n === 'right') { at = Math.max(0, Math.min(3, at + (n === 'right' ? 1 : -1))); draw(); return true; } if (n === 'ok') { if (val[at] && at < 3 && !val[at + 1]) { at++; draw(); } else void go(); return true; } return false; },
+    back: () => app.close(s), closed: () => window.removeEventListener('keydown', key, true),
+  };
+  window.addEventListener('keydown', key, true); draw(); return s;
+}
+
+// ------------------------------------------------------------------------------------------------ the room
+
+export class Room {
+  private link: Link; readonly me: 0 | 1; names: [NameId, NameId]; picks: [Pick, Pick]; ready: [boolean, boolean] = [false, false]; stage = 0; best = 2; wins: [number, number] = [0, 0];
+  private match = 0; private up = 0; private session: Rollback | null = null; private before: Rollback | null = null; private upWait: (() => void) | null = null; private again: [boolean, boolean] = [false, false]; private dead = false; private lastSay = 0;
+  private onPick: (() => void) | null = null; private onSay: ((i: 0 | 1, text: string) => void) | null = null; private onAgain: (() => void) | null = null; private hello = false; private where: 'lobby' | 'fight' | 'end' = 'lobby';
+  constructor(l: Link) {
+    this.link = l; this.me = l.host ? 0 : 1; const n = save.nick ?? randomName(); this.names = [n, n]; this.picks = [{ who: 'own', load: { ...save.loadout } }, { who: 'own', load: { ...save.loadout } }];
+    l.on = (m) => this.recv(m); l.closed = () => this.lost(); this.send({ k: 'hello', v: NET_VERSION, n });
+    if (import.meta.env.DEV) (globalThis as unknown as { __room: Room }).__room = this;
+  }
+  private get you(): 0 | 1 { return (1 - this.me) as 0 | 1; }
+  private send(m: Msg): void { this.link.send(m); }
+  private recv(m: Msg): void {
+    const o = this.you;
+    switch (m.k) {
+      case 'i': { const p = m as unknown as Packet; if (!Array.isArray(p.v)) return; if (this.session?.match === p.m) this.session.receive(p); else if (this.before?.match === p.m) { this.before.receive(p); this.before.ping(); } break; }
+      case 'hello': if (m.v !== NET_VERSION) { this.leave(); app.ask(t(tr('DIFFERENT SNOW', 'ANDERER SCHNEE')), t(tr('You both have different versions of the game. Reload the page, then try again.', 'Ihr habt unterschiedliche Versionen des Spiels. Seite neu laden, dann noch mal.')), [['OK', () => void app.go(() => onlineScreen())]]); return; } this.names[o] = nameOfSafe(m.n); if (!this.hello) { this.hello = true; this.send({ k: 'hello', v: NET_VERSION, n: this.names[this.me] }); this.sendPick(); if (this.me === 0) this.sendOpt(); } this.onPick?.(); break;
+      case 'pick': Object.assign(this.picks[o], legal(m.p)); this.ready[o] = !!m.r; this.onPick?.(); if (this.me === 0) this.maybeStart(); break;
+      case 'opt': if (this.me === 1) { this.stage = clampInt(m.s, 0, STAGES.length - 1); this.best = clampInt(m.b, 1, 3); this.onPick?.(); } break;
+      case 'go': if (this.me === 1) { this.picks[0] = legal(m.p?.[0]); this.picks[1] = legal(m.p?.[1]); this.stage = clampInt(m.s, 0, STAGES.length - 1); this.best = clampInt(m.b, 1, 3); this.wins = [clampInt(m.w?.[0], 0, 9), clampInt(m.w?.[1], 0, 9)]; this.match = clampInt(m.m, 1, 1e6); void this.fight(m.seed >>> 0); } break;
+      case 'up': this.up = Math.max(this.up, clampInt(m.m, 0, 1e6)); if (this.up >= this.match) this.upWait?.(); break;
+      case 'say': { const x = INSULTS[clampInt(m.i, 0, INSULTS.length - 1)]; this.onSay?.(o, t(x)); break; }
+      case 'again': this.again[o] = true; this.onAgain?.(); if (this.me === 0) this.maybeAgain(); break;
+      case 'lobby': if (this.where === 'end') this.lobby(); break;
+    }
+  }
+  private lost(): void {
+    if (this.dead) return; this.dead = true; audio.sfx('ui_deny');
+    app.ask(t(tr('GONE', 'WEG')), t(tr('The other one has left. We count that as a win for you and a loss for humanity.', 'Der andere ist abgehauen. Wir werten das als Sieg für dich und als Niederlage für die Menschheit.')), [['OK', () => void app.go(() => onlineScreen())]]);
+  }
+  leave(): void { this.dead = true; this.link.close(); }
+  insult(): void { const n = performance.now(); if (n - this.lastSay < 1300) return; this.lastSay = n; const i = Math.floor(Math.random() * INSULTS.length); this.send({ k: 'say', i }); this.onSay?.(this.me, t(INSULTS[i])); }
+  private sendPick(): void { this.send({ k: 'pick', p: this.picks[this.me], r: this.ready[this.me] }); }
+  private sendOpt(): void { this.send({ k: 'opt', s: this.stage, b: this.best }); }
+
+  // ---------------------------------------------------------------------------------------------- lobby
+
+  lobby(): void {
+    this.where = 'lobby'; this.ready = [false, false]; this.wins = [0, 0]; this.again = [false, false]; this.session = this.before = null;
+    void app.go(async () => {
+      const pair = new Pair(this.picks), me = this.me, o = this.you; await pair.build(); void audio.music('title');
+      const label = (i: 0 | 1) => `${t(nameOf(this.names[i]))}${i === me ? t(tr(' (you)', ' (du)')) : ''}`, says = [div('lob-say p1'), div('lob-say p2')]; let sayT = [0, 0];
+      const P = [0, 1].map((i) => new Picker(i as 0 | 1, this.picks[i], () => { pair.touch(); if (i === me) { this.ready[me] = P[me].ready; this.sendPick(); if (me === 0) this.maybeStart(); } }, label(i as 0 | 1))) as [Picker, Picker];
+      const opt = div('vs-bar'), drawOpt = () => opt.replaceChildren(div('vs-opt', span('pl', t(tr('Stage', 'Arena'))), h('b', null, t(STAGES[this.stage][1]))), div('vs-opt', span('pl', t(tr('Rounds to win', 'Runden zum Sieg'))), h('b', null, String(this.best))), div('vs-net', me === 0 ? t(tr('You choose the stage: Q / E or LB / RB', 'Du wählst die Arena: Q / E oder LB / RB')) : t(tr('The host chooses the stage.', 'Der Gastgeber wählt die Arena.')))); drawOpt();
+      this.onPick = () => { P[o].ready = this.ready[o]; P[o].row = -1; P[o].draw(); P[o].el.querySelector('h3')!.textContent = label(o); pair.touch(); drawOpt(); };
+      this.onSay = (i, text) => { says[i].textContent = text; says[i].classList.remove('on'); void says[i].offsetWidth; says[i].classList.add('on'); sayT[i] = 3.4; audio.voice('snowman', 'taunt'); };
+      P[o].el.classList.add('remote'); let was = false, lastReady = false;
+      const s: Screen = {
+        el: div('scr vs-setup lobby', h('h2', null, t(tr('ONLINE DUEL', 'ONLINE-DUELL'))), P[0].el, P[1].el, opt, ...says, div('vs-hint', cap('TAUNT'), t(tr(' = insult the other one', ' = den anderen beleidigen')))),
+        nav: (n) => { if ((n === 'prev' || n === 'next') && me === 0) { this.stage = (this.stage + (n === 'next' ? 1 : STAGES.length - 1)) % STAGES.length; this.sendOpt(); drawOpt(); audio.sfx('ui_tick'); return true; } if (n === 'back' && app.navFrom === 'pad' && P[me].ready) return true; return n !== 'back'; },
+        back: () => app.ask(t(tr('LEAVE?', 'GEHEN?')), t(tr('The other one will tell everybody.', 'Der andere wird es allen erzählen.')), [[t(tr('Stay', 'Bleiben')), () => {}], [t(tr('Leave', 'Gehen')), () => { this.leave(); void app.go(() => onlineScreen()); }]]),
+        frame: (dt) => {
+          for (const i of [0, 1]) if (sayT[i] > 0 && (sayT[i] -= dt) <= 0) says[i].classList.remove('on'); pair.frame(dt);
+          if (app.busy || app.top !== s) return; const dev = devices(0, false), bits = input.read(dev), tn = !!(bits & IN.TAUNT); if (tn && !was) this.insult(); was = tn;
+          P[me].poll(dev, dt); input.endTick(); if (P[me].ready !== lastReady) { lastReady = P[me].ready; this.ready[me] = lastReady; this.sendPick(); if (me === 0) this.maybeStart(); }
+        },
+        closed: () => { this.onPick = this.onSay = null; },
+      };
+      this.onPick(); return s;
+    });
+  }
+  private maybeStart(): void { if (this.where === 'lobby' && this.ready[0] && this.ready[1]) this.start(); }
+  private start(): void { const seed = (Math.random() * 4294967296) >>> 0; this.match++; this.where = 'fight'; this.send({ k: 'go', m: this.match, seed, s: this.stage, b: this.best, w: this.wins, p: this.picks }); void this.fight(seed); }
+
+  // ---------------------------------------------------------------------------------------------- fight
+
+  private async fight(seed: number): Promise<void> {
+    this.where = 'fight'; this.again = [false, false]; while (app.busy) await new Promise((r) => setTimeout(r, 50));
+    await app.go(async () => {
+      const st = STAGES[this.stage], me = this.me, round = this.wins[0] + this.wins[1] + 1, net = div('net-stat'), slow = div('net-slow', t(tr('Waiting for the other one ...', 'Warte auf den anderen ...'))), human = new Human();
+      const voice = (i: 0 | 1) => (this.picks[i].who === 'own' ? 'snowman' as const : opponent(this.picks[i].who).voice), info = (i: 0 | 1) => ({ name: t(nameOf(this.names[i])), title: this.picks[i].who === 'own' ? (i === me ? t(tr('You', 'Du')) : '') : t(opponent(this.picks[i].who).name), wins: this.wins[i] });
+      let n = 0, over = false;
+      const m = await FightMode.create({
+        defs: [pickDef(this.picks[0], 'P1'), pickDef(this.picks[1], 'P2')], info: [info(0), info(1)], stage: st[0], music: st[2], voices: [voice(0), voice(1)], intro: 'fixed', opts: { intro: INTRO }, seed, rounds: this.best, round: this.best > 1 ? round : 0, sources: () => [dummy, dummy],
+        prepare: (fm) => {
+          this.before = this.session; const s = (this.session = new Rollback(me, this.match, (p) => this.send(p as unknown as Msg))); s.onDesync = (f) => { console.warn('desync at tick', f); if (over) return; over = true; app.ask(t(tr('TWO REALITIES', 'ZWEI WIRKLICHKEITEN')), t(tr('Both computers saw a different fight. Nobody wins, everybody is right.', 'Beide Computer haben einen anderen Kampf gesehen. Keiner gewinnt, alle haben recht.')), [['OK', () => this.lobby()]]); };
+          fm.run.stepper = (w) => { const ok = s.tick(w, () => human.next(w)), quiet = performance.now() - s.lastHeard; slow.classList.toggle('on', quiet > 1200); if (quiet > 15000 && !this.dead) { this.leave(); this.dead = false; this.lost(); } if (n++ % 30 === 0) net.textContent = `${Math.round(s.rtt)} ms`; return ok; };
+        },
+        onEvent: (e) => { if (e.e === 'taunt' && e.who === me) this.insult(); },
+        onPause: (fm) => app.ask(t(tr('RUN AWAY?', 'ABHAUEN?')), t(tr('There is no pause online. He keeps hitting you while you read this.', 'Online gibt es keine Pause. Während du das liest, wirst du weiter verprügelt.')), [[t(tr('Keep fighting', 'Weiterkämpfen')), () => { void fm; }], [t(tr('Run away', 'Abhauen')), () => { this.leave(); void app.go(() => onlineScreen()); }]]),
+        onEnd: (w) => { if (!over) { over = true; this.round(w); } },
+      });
+      m.hud.extra.append(net, slow); this.onSay = (i, text) => { m.hud.say(i, text, 2.6); };
+      // both lift the curtain at the same time
+      this.send({ k: 'up', m: this.match }); if (this.up < this.match) await new Promise<void>((ok) => { const timer = setTimeout(ok, 20000); this.upWait = () => { clearTimeout(timer); this.upWait = null; ok(); }; });
+      return m.screen;
+    });
+  }
+  private round(w: World): void {
+    const win = w.winner; if (win === 0 || win === 1) this.wins[win]++; else { this.wins[0]++; this.wins[1]++; }
+    if (this.wins[0] < this.best && this.wins[1] < this.best) { if (this.me === 0) this.start(); return; }
+    this.where = 'end'; const draw = this.wins[0] === this.wins[1], who = this.wins[0] > this.wins[1] ? 0 : 1, mine = who === this.me, score = `${this.wins[0]} : ${this.wins[1]}`; void audio.music(draw || mine ? 'victory' : 'gameover');
+    const wait = h('p', null, ''); this.onAgain = () => { wait.textContent = this.again[this.you] ? t(tr('The other one wants more.', 'Der andere will mehr.')) : this.again[this.me] ? t(tr('Waiting for an answer ...', 'Warte auf Antwort ...')) : ''; };
+    app.push({ el: div('scr finish duel-end', h('h1', null, draw ? t(tr('DRAW. BORING.', 'UNENTSCHIEDEN. LANGWEILIG.')) : mine ? t(tr('YOU WIN', 'GEWONNEN')) : t(tr('YOU ARE A PUDDLE', 'DU BIST EINE PFÜTZE'))), h('p', { class: 'obit' }, draw ? t(tr('Two puddles. One winner: the floor.', 'Zwei Pfützen. Ein Sieger: der Boden.')) : mine ? t(tr('Somewhere a stranger is shouting at a monitor.', 'Irgendwo schreit gerade jemand einen Monitor an.')) : t(tr('It was the lag. It is always the lag.', 'Es war der Lag. Es ist immer der Lag.'))), div('score', score), wait,
+      div('row', h('button', { class: 'btn big is-first', click: () => { if (this.again[this.me]) return; this.again[this.me] = true; this.send({ k: 'again' }); this.onAgain?.(); if (this.me === 0) this.maybeAgain(); } }, t(tr('Rematch', 'Revanche'))), h('button', { class: 'btn', click: () => { this.send({ k: 'lobby' }); this.lobby(); } }, t(tr('Other parts', 'Andere Teile'))), h('button', { class: 'btn', click: () => { this.leave(); void app.go(() => menuScreen()); } }, t(tr('Enough', 'Reicht'))))) });
+  }
+  private maybeAgain(): void { if (this.where === 'end' && this.again[0] && this.again[1]) { this.wins = [0, 0]; this.start(); } }
+}
+const clampInt = (v: unknown, a: number, b: number): number => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.max(a, Math.min(b, n)) : a; };
+const nameOfSafe = (n: unknown): NameId => (Array.isArray(n) ? [clampInt(n[0], 0, 99), clampInt(n[1], 0, 99)] : [0, 0]);

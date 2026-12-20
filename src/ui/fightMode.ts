@@ -18,8 +18,8 @@ export interface FightSetup {
   defs: [FighterDef, FighterDef]; info: [SideInfo, SideInfo]; stage: StageId; music: MusicName; heat?: number; voices?: [VoiceSet, VoiceSet];
   opts?: Partial<WorldOpts>; seed?: number; start?: { hp?: number; rage?: number; frost?: number }[];
   sources(w: World): [Source, Source];
-  /** entrance: opponent introduces himself / short / nothing at all */
-  intro: 'story' | 'short' | 'none';
+  /** entrance: opponent introduces himself / short / nothing at all / exactly opts.intro ticks (online) */
+  intro: 'story' | 'short' | 'none' | 'fixed';
   foe?: Opponent;
   boss?: boolean; rounds?: number; round?: number; tag?: string; time?: boolean;
   onEvent?(e: GameEvent, w: World, m: FightMode): void;
@@ -79,9 +79,14 @@ export class FightMode implements Mode {
   private entrance(dt: number): void {
     if (this.started) return; this.it += dt; const o = this.o, C = this.scene.camera, f = this.w.f, I = this.it, h = this.hud, at = (n: number, s: number, fn: () => void) => { if (this.stepNo === n && I >= s) { this.stepNo++; fn(); } };
     const go = (s: number) => {
-      at(10, s, () => { h.clearCenter(); h.hush(); C.look(null, 5); const r = o.round ?? 0; if (r) { const last = (o.info[0].wins ?? 0) + (o.info[1].wins ?? 0) >= 2 * ((o.rounds ?? 2) - 1); h.announce(last ? t(LINES.final) : `${t(LINES.round)} ${r}`, 'round', 900); audio.announce((last ? 'round_final' : `round_${Math.min(2, r)}`) as AnnouncerLine); } else { h.announce(t(LINES.ready), 'round', 750); audio.announce('ready'); } audio.sfx('round_start'); });
+      at(10, s, () => { h.clearCenter(); h.hush(); C.look(null, 5); this.roundCall(); });
       at(11, s + 1.15, () => { h.announce(t(LINES.fight), 'go', 700); audio.announce('fight'); this.begin(); });
     };
+    if (o.intro === 'fixed') {
+      if (this.stepNo === 0 && I > 0.3) { this.stepNo = 1; this.roundCall(); C.look(null, 5); }
+      if (this.w.phase !== 'intro') { this.started = true; h.announce(t(LINES.fight), 'go', 700); audio.announce('fight'); }
+      return;
+    }
     const B = this.scene.views[1].body.dims, hy = B.headY;
     if (o.intro === 'none') { this.stepNo = 99; this.begin(); return; }
     h.el.classList.toggle('pre', o.intro === 'story' && this.stepNo <= 10);
@@ -91,6 +96,12 @@ export class FightMode implements Mode {
     at(1, 1.0, () => { const l = pickOne(foe.intro); h.say(1, t(l), 4); audio.voice(foe.voice, 'talk'); });
     if (this.stepNo === 2) this.stepNo = 10;
     go(4.6);
+  }
+  private roundCall(): void {
+    const o = this.o, h = this.hud, r = o.round ?? 0;
+    if (r) { const last = (o.info[0].wins ?? 0) + (o.info[1].wins ?? 0) >= 2 * ((o.rounds ?? 2) - 1); h.announce(last ? t(LINES.final) : `${t(LINES.round)} ${r}`, 'round', 900); audio.announce((last ? 'round_final' : `round_${Math.min(2, r)}`) as AnnouncerLine); }
+    else { h.announce(t(LINES.ready), 'round', 750); audio.announce('ready'); }
+    audio.sfx('round_start');
   }
   private begin(): void { this.started = true; this.w.opts.intro = this.w.phaseT; this.scene.camera.look(null, 6); }
   /** any button during the entrance */

@@ -1,0 +1,95 @@
+// A line between two players. WebRTC through PeerJS: the public broker only introduces both sides, the fight itself runs
+// directly between the two browsers. A second kind of link (BroadcastChannel) connects two tabs for tests.
+import type { DataConnection, Peer } from 'peerjs';
+
+export interface Link { host: boolean; send(m: unknown): void; on: (m: Msg) => void; closed: () => void; close(): void }
+export type Msg = { k: string } & Record<string, any>;
+export type NetError = 'nobody' | 'broker' | 'busy' | 'blocked';
+export class LinkError extends Error { readonly why: NetError; constructor(why: NetError) { super(why); this.why = why; } }
+
+const PREFIX = 'rots26a-', LETTERS = 'BCDFGHKLMNPQRSTVWXZ';
+export const newCode = (): string => Array.from({ length: 4 }, () => LETTERS[Math.floor(Math.random() * LETTERS.length)]).join('');
+export const CODE_LETTERS = LETTERS;
+
+async function peer(id?: string): Promise<Peer> {
+  const { Peer } = await import('peerjs');
+  return new Promise((ok, no) => {
+    let p: Peer; try { p = id ? new Peer(id, { debug: 0 }) : new Peer({ debug: 0 }); } catch { no(new LinkError('blocked')); return; }
+    const t = setTimeout(() => { p.destroy(); no(new LinkError('broker')); }, 12000);
+    p.once('open', () => { clearTimeout(t); ok(p); });
+    p.once('error', (e) => { clearTimeout(t); p.destroy(); no(new LinkError((e as { type?: string }).type === 'unavailable-id' ? 'busy' : (e as { type?: string }).type === 'browser-incompatible' ? 'blocked' : 'broker')); });
+  });
+}
+function wrap(p: Peer, c: DataConnection, host: boolean): Link {
+  const l: Link = { host, send: (m) => { if (c.open) c.send(m); }, on: () => {}, closed: () => {}, close: () => { dead = true; c.close(); p.destroy(); } }; let dead = false;
+  const bye = () => { if (dead) return; dead = true; l.closed(); p.destroy(); };
+  c.on('data', (m) => { if (!dead) l.on(m as Msg); }); c.on('close', bye); c.on('error', bye); p.on('disconnected', () => { /* the broker is not needed any more */ });
+  c.peerConnection?.addEventListener('iceconnectionstatechange', () => { if (c.peerConnection?.iceConnectionState === 'failed') bye(); });
+  return l;
+}
+export interface Waiting { code: string; link: Promise<Link>; cancel(): void }
+const OPT = { reliable: false, serialization: 'json' } as const;
+
+/** open a room and wait for somebody */
+export async function host(code = newCode()): Promise<Waiting> {
+  if (local()) return localHost(code);
+  for (let i = 0; ; i++) {
+    try {
+      const p = await peer(PREFIX + code); let no: (e: Error) => void = () => {};
+      const link = new Promise<Link>((ok, bad) => { no = bad; p.on('connection', (c) => { c.once('open', () => { ok(wrap(p, c, true)); }); }); p.on('error', () => bad(new LinkError('broker'))); });
+      link.catch(() => {}); return { code, link, cancel: () => { p.destroy(); no(new LinkError('nobody')); } };
+    } catch (e) { if ((e as LinkError).why !== 'busy' || i > 3) throw e; code = newCode(); }
+  }
+}
+export async function join(code: string, patience = 12000): Promise<Link> {
+  if (local()) return localJoin(code);
+  const p = await peer();
+  return new Promise((ok, no) => {
+    const c = p.connect(PREFIX + code.toUpperCase(), OPT), t = setTimeout(() => { p.destroy(); no(new LinkError('nobody')); }, patience);
+    p.on('error', (e) => { clearTimeout(t); p.destroy(); no(new LinkError((e as { type?: string }).type === 'peer-unavailable' ? 'nobody' : 'broker')); });
+    c.once('open', () => { clearTimeout(t); ok(wrap(p, c, false)); });
+  });
+}
+/** any stranger: a handful of well-known rooms; the first free one is yours if nobody is waiting */
+export async function anybody(say: (waiting: boolean) => void, signal: AbortSignal): Promise<Link> {
+  for (;;) {
+    for (const n of [1, 2, 3]) {
+      if (signal.aborted) throw new LinkError('nobody');
+      try { return await join(`OPEN${n}`, 6000); } catch (e) { if ((e as LinkError).why !== 'nobody') throw e; }
+    }
+    for (const n of [1, 2, 3]) {
+      try {
+        const w = await hostExact(`OPEN${n}`); say(true); const stop = () => w.cancel(); signal.addEventListener('abort', stop);
+        return await w.link;
+      } catch (e) { if ((e as LinkError).why !== 'busy') throw e; }
+    }
+  }
+}
+async function hostExact(code: string): Promise<Waiting> {
+  if (local()) return localHost(code);
+  const p = await peer(PREFIX + code); let no: (e: Error) => void = () => {};
+  const link = new Promise<Link>((ok, bad) => { no = bad; p.on('connection', (c) => { c.once('open', () => ok(wrap(p, c, true))); }); }); link.catch(() => {});
+  return { code, link, cancel: () => { p.destroy(); no(new LinkError('nobody')); } };
+}
+
+// ------------------------------------------------------------------------------------------------ two tabs of one browser (tests)
+
+/** ?net=tabs uses no network at all; &lag=80 delays every message */
+const param = (k: string) => (typeof location === 'undefined' ? null : new URLSearchParams(location.search).get(k));
+const local = () => import.meta.env?.DEV && param('net') === 'tabs';
+function tabLink(ch: BroadcastChannel, host: boolean): Link {
+  const lag = Number(param('lag') ?? 0), me = host ? 'h' : 'g';
+  let open = true;
+  const l: Link = { host, send: (m) => { if (open) ch.postMessage({ from: me, m: JSON.stringify(m) }); }, on: () => {}, closed: () => {}, close: () => { if (!open) return; ch.postMessage({ from: me, bye: true }); open = false; ch.close(); } };
+  ch.onmessage = (e) => { if (e.data.from === me || e.data.knock || !open) return; if (e.data.bye) { open = false; ch.close(); l.closed(); return; } const go = () => l.on(JSON.parse(e.data.m)); if (lag) setTimeout(go, lag / 2 + Math.random() * lag * 0.15); else go(); };
+  return l;
+}
+async function localHost(code: string): Promise<Waiting> {
+  const ch = new BroadcastChannel(PREFIX + code); let stop = () => {};
+  const link = new Promise<Link>((ok, no) => { stop = () => { ch.close(); no(new LinkError('nobody')); }; ch.onmessage = (e) => { if (e.data.knock) { ch.postMessage({ from: 'h', open: true }); ok(tabLink(ch, true)); } }; }); link.catch(() => {});
+  return { code, link, cancel: () => stop() };
+}
+function localJoin(code: string): Promise<Link> {
+  const ch = new BroadcastChannel(PREFIX + code.toUpperCase());
+  return new Promise((ok, no) => { const t = setTimeout(() => { ch.close(); no(new LinkError('nobody')); }, 700); ch.onmessage = (e) => { if (e.data.open) { clearTimeout(t); ok(tabLink(ch, false)); } }; ch.postMessage({ knock: true }); });
+}

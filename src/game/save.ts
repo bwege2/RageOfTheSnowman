@@ -18,12 +18,14 @@ export interface Save {
   runs: number; wins: number; best: number; bestLoop: number; kos: number; spent: number;
   tutorial: boolean; firstFree: boolean; beaten: string[]; achievements: string[];
   records: { combo: number; comboDmg: number; parries: number };
+  /** online name: two numbers, see net/insults.ts */
+  nick: [number, number] | null;
   settings: Settings;
 }
 const KEY = 'rage-of-the-snowman-1';
 export const defaults = (): Save => ({
   v: 1, coal: 0, owned: ['arm:twig', 'head:carrot', 'base:ball', 'back:scarf', 'hat:none'], loadout: { ...STARTER }, seen: [], runs: 0, wins: 0, best: 0, bestLoop: 0, kos: 0, spent: 0,
-  tutorial: false, firstFree: false, beaten: [], achievements: [], records: { combo: 0, comboDmg: 0, parries: 0 },
+  tutorial: false, firstFree: false, beaten: [], achievements: [], records: { combo: 0, comboDmg: 0, parries: 0 }, nick: null,
   settings: {
     lang: (globalThis.navigator?.language ?? 'en').toLowerCase().startsWith('de') ? 'de' : 'en', quality: 'auto', shake: 1, flashes: true, kg: false, hitboxes: false, master: 0.8, music: 0.55, sfx: 0.9, voice: 0.9, difficulty: 1,
     keys1: structuredClone(PRESETS.wasd), keys2: structuredClone(PRESETS.numpad), pad: structuredClone(PAD), layout: 'wasd', fullscreen: false,
