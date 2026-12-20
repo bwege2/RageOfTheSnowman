@@ -13,6 +13,7 @@ export class AudioEngine {
   private mus: MusicManifest | null = null;
   private now: { name: MusicName; src: AudioBufferSourceNode; gain: GainNode } | null = null;
   private wanted: MusicName | null = null;
+  private tracks: string[] = [];
   private loops = new Map<string, { src: AudioBufferSourceNode; gain: GainNode }>();
   private last = new Map<string, number>();
   vol = { master: 0.8, music: 0.55, sfx: 0.9, voice: 0.9 };
@@ -119,10 +120,15 @@ export class AudioEngine {
     if (this.wanted === name) return;
     this.wanted = name;
     const ac = this.ac; if (!ac) return;
+    const m = name ? this.mus?.[name] : null;
+    // two places may share one track: then it simply goes on
+    if (name && m && this.now && this.mus?.[this.now.name]?.file === m.file) { this.now.name = name; return; }
     const old = this.now; this.now = null;
     if (old) { old.gain.gain.setTargetAtTime(0, ac.currentTime, fade / 3); old.src.stop(ac.currentTime + fade + 0.3); }
-    const m = name ? this.mus?.[name] : null; if (!m || !name) return;
+    if (!m || !name) return;
     const b = await this.fetchBuf(m.file); if (!b || this.wanted !== name) return;
+    // a decoded track needs 20 MB per minute: only this one and the one before stay in memory
+    this.tracks = [m.file, ...this.tracks.filter((f) => f !== m.file)]; for (const f of this.tracks.splice(2)) this.buffers.delete(f);
     const src = ac.createBufferSource(); src.buffer = b;
     if (m.loopEnd) { src.loop = true; src.loopStart = m.loopStart ?? 0; src.loopEnd = m.loopEnd; }
     const g = ac.createGain(); g.gain.value = 0; g.gain.setTargetAtTime(m.gain ?? 1, ac.currentTime, old ? fade / 3 : 0.02); src.connect(g); g.connect(this.bMusic); src.start();
