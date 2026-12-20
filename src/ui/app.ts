@@ -4,7 +4,7 @@ import { input, PadNav, type Nav } from '../game/input.ts';
 import { t, tr } from '../game/lang.ts';
 import { persist, save } from '../game/save.ts';
 import { FighterView } from '../render/fighterView.ts';
-import { Pipeline } from '../render/pipeline.ts';
+import { Pipeline, type Quality } from '../render/pipeline.ts';
 import { div, Focus, h, raf, wait, type Child } from './dom.ts';
 import { icon } from './icon.ts';
 import { tip } from './texts.ts';
@@ -32,7 +32,7 @@ class App {
   mode: Mode | null = null; stack: Screen[] = [];
   readonly focus = new Focus();
   private pads = new PadNav(); private held = new Map<string, number>();
-  busy = false; private last = 0; private slow = 0; private slowN = 0; private scaleI = 0; fps = 60;
+  busy = false; private last = 0; private slow = 0; private times: number[] = []; private scaleI = 0; fps = 60;
   aspect = 16 / 9;
   /** where the last navigation command came from: B on a gamepad is an attack during a fight, Escape is not */
   navFrom: 'keys' | 'pad' = 'keys';
@@ -69,23 +69,38 @@ class App {
 
   private loop(now: number): void {
     requestAnimationFrame((t) => this.loop(t));
-    const dt = Math.min(0.1, Math.max(0.001, (now - this.last) / 1000)); this.last = now;
+    const real = Math.max(0.001, (now - this.last) / 1000), dt = Math.min(0.1, real); this.last = now;
     this.pads.poll(now, (n) => { audio.unlock(); this.navFrom = 'pad'; this.nav(n); });
     for (const [c, t] of this.held) { if (!input.down.has(c)) this.held.delete(c); else if (now > t) { const n = KEYS[c]; if (n === 'up' || n === 'down' || n === 'left' || n === 'right') { this.held.set(c, now + 100); this.nav(n, true); } } }
+    const t0 = performance.now();
     this.mode?.frame(dt, now / 1000);
     for (const s of [...this.stack]) s.frame?.(dt, now / 1000);
-    this.adapt(dt);
+    this.work += (performance.now() - t0) / 1000; this.adapt(Math.min(1, real));
   }
-  /** lowers the render resolution when the machine cannot keep up */
+  /** Lowers the render resolution when the machine cannot keep up. If two steps bring nothing, the graphics card was not the
+   *  reason (a slow processor, a screen with 50 pictures per second): then the full sharpness comes back */
+  private trial: { from: number; avg: number } | null = null; private rest = 0; private pause = 45; private work = 0;
+  /** the last two do without smooth edges, which is what weak graphics cards need most */
+  private static readonly STEPS: [number, Quality][] = [[1, 'high'], [0.85, 'high'], [0.72, 'high'], [0.6, 'medium'], [0.5, 'medium'], [0.85, 'low'], [0.6, 'low']];
+  private scaleTo(i: number): void {
+    const [scale, quality] = App.STEPS[i]; this.scaleI = i; this.pipeline.resScale = scale; this.pipeline.setQuality(quality); this.mode?.resize(this.aspect);
+  }
   private adapt(dt: number): void {
     this.fps += (1 / dt - this.fps) * 0.05;
     if (this.fpsEl.classList.contains('on')) { const i = this.pipeline.renderer.info.render; this.fpsEl.textContent = `${this.fps.toFixed(0)} fps  ${i.calls} calls  ${(i.triangles / 1000).toFixed(0)}k tris  x${this.pipeline.resScale.toFixed(2)}`; }
-    if (save.settings.quality !== 'auto' || document.hidden || this.busy || !this.mode) { this.slow = this.slowN = 0; return; }
-    this.slow += dt; this.slowN++;
+    if (save.settings.quality !== 'auto' || document.hidden || this.busy || !this.mode) { this.slow = this.work = this.times.length = 0; return; }
+    this.slow += dt; this.times.push(dt);
     if (this.slow < 1.6) return;
-    const avg = this.slow / this.slowN; this.slow = this.slowN = 0;
-    const steps = [1, 0.85, 0.72, 0.6, 0.5];
-    if (avg > 1 / 51 && this.scaleI < steps.length - 1) { this.scaleI++; this.pipeline.resScale = steps[this.scaleI]; if (this.scaleI === 3) this.pipeline.quality = 'medium'; this.pipeline.resize(innerWidth, innerHeight); this.mode.resize(this.aspect); }
+    // without the slowest frames: a single hiccup says nothing about the machine. own = share of the time that the game itself needs
+    const l = this.times.sort((a, b) => a - b), n = Math.max(1, Math.floor(l.length * 0.95)), avg = l.slice(0, n).reduce((a, b) => a + b, 0) / n, own = this.work / this.slow;
+    this.rest = Math.max(0, this.rest - this.slow); this.slow = this.work = this.times.length = 0;
+    if (avg <= 1 / 51) { this.trial = null; return; }
+    if (this.trial && this.scaleI - this.trial.from >= 2) {
+      const { from, avg: before } = this.trial; this.trial = null;
+      if (avg > before * 0.92) { this.scaleTo(own > 0.6 ? 0 : from); this.rest = this.pause; this.pause = Math.min(600, this.pause * 2); return; }
+    }
+    if (this.rest || this.scaleI >= App.STEPS.length - 1) return;
+    this.trial ??= { from: this.scaleI, avg }; this.scaleTo(this.scaleI + 1);
   }
 
   // ---------------------------------------------------------------------------------------------- screens
