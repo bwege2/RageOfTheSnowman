@@ -65,7 +65,7 @@ function lens(g: G, x0: number, x1: number, up: number, down: number, peak = 0.5
   const mx = x0 + (x1 - x0) * peak;
   g.beginPath(); g.moveTo(x0, 0); g.quadraticCurveTo(mx, up * 2, x1, 0); g.quadraticCurveTo(mx, -down * 2, x0, 0); g.closePath(); g.fill();
 }
-function text(g: G, s: string, px: number, x = 0, y = 0, font = '900 %px "Arial Black", "Impact", "DejaVu Sans", sans-serif') {
+function text(g: G, s: string, px: number, x = 0, y = 0, font = '900 %px "Anton", "Arial Black", "Impact", "DejaVu Sans", sans-serif') {
   g.save(); g.translate(x, y); g.scale(0.01, -0.01); g.font = font.replace('%', String(px)); g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText(s, 0, 0); g.restore();
 }

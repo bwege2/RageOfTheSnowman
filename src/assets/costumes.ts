@@ -55,7 +55,7 @@ export function label(g: CanvasRenderingContext2D, x: number, y: number, w: numb
   g.fillStyle = o.fg ?? '#111'; g.textAlign = 'center'; g.textBaseline = 'middle';
   lines.forEach((t, i) => {
     let size = lh * 0.92;
-    const font = o.font ?? "'Arial Black', Impact, 'DejaVu Sans', sans-serif";
+    const font = o.font ?? "Anton, 'Arial Black', Impact, 'DejaVu Sans', sans-serif";
     g.font = `900 ${size}px ${font}`;
     const tw = g.measureText(t).width;
     if (tw > w * pad) { size *= (w * pad) / tw; g.font = `900 ${size}px ${font}`; }

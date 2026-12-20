@@ -37,7 +37,7 @@ export const santa: BossDef = (b) => ({
       label(g, 322, 126, 182, 90, ['CEO'], { bg: '#e8b23a', fg: '#4a2a05', border: '#fff1b8' });
       const ink = (x: number, y: number, w: number, h: number, t: string[], rot = 0, f = HAND) => { g.fillStyle = '#f2b592'; g.fillRect(x, y, w, h); label(g, x, y, w, h, t, { fg: '#23315e', rot, font: f }); };
       ink(8, 318, 150, 80, ['NICE'], -6); g.strokeStyle = '#8a1020'; g.lineWidth = 8; g.beginPath(); g.moveTo(22, 378); g.lineTo(146, 336); g.stroke();
-      ink(166, 318, 168, 80, ['NAUGHTY'], 4); ink(342, 318, 160, 80, ['HO HO HO'], -3, "'Arial Black', Impact, sans-serif");
+      ink(166, 318, 168, 80, ['NAUGHTY'], 4); ink(342, 318, 160, 80, ['HO HO HO'], -3, "Anton, 'Arial Black', Impact, sans-serif");
       ink(8, 406, 120, 98, ['RUDOLPH', 'R.I.P.'], 0); ink(136, 406, 180, 98, ['TAX', 'HAVEN'], -5); ink(324, 406, 180, 98, ['MUM', '(invoiced)'], 3);
     });
     // ---- trousers, belt, boots

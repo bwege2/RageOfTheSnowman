@@ -11,7 +11,7 @@ void main() {
   vec3 c = t.rgb * (1.12 + 2.2 * uFlash);
   gl_FragColor = vec4(c, t.a) * uAlpha;
 }`;
-const FONT = '"Impact", "Haettenschweiler", "Arial Black", "Anton", "League Gothic", "DejaVu Sans Condensed", "Liberation Sans Narrow", "Arial Narrow", sans-serif';
+const FONT = '"Anton", "Impact", "Haettenschweiler", "Arial Black", "League Gothic", "DejaVu Sans Condensed", "Liberation Sans Narrow", "Arial Narrow", sans-serif';
 const CW = 512, CH = 256, POOL = 5, CACHE = 28, LIFE = 0.72;
 
 /** w, h: half size of the painted text on the 2 x 1 plane */
