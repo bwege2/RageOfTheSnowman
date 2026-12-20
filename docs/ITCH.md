@@ -105,5 +105,6 @@ etwas noch Schlimmeres und versuchst es noch mal.
 ## Facts to check before submitting
 
 - The number of opponents, bosses, presents and parts in the text above must match the game (`tools/pack.sh` does not check it).
+- The license of the game and the license texts of all foreign parts lie in the ZIP (`tools/pack.sh` checks it).
 - `release/` contains the ZIP, the cover and the screenshots. Take them again if the look has changed: `docs/page/README.md`.
 - Credits screen: shows "A human (real one)". Replace it with a name if you want one (`src/ui/screens/credits.ts`).

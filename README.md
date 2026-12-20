@@ -58,3 +58,16 @@ Idea, direction and test playing: a human. Code, jokes and assets: Claude Opus 5
 exact split is in [docs/ASSET_AUTHORS.md](docs/ASSET_AUTHORS.md). The conversations in which the game was made are
 recorded with pylon. Pictures, mail addresses and everything that the human's own browser showed are taken out first
 (`tools/clean_sessions.py`).
+
+## License
+
+Code and assets of this project (models, animations, stages, effects, sounds, voices, texts and pictures) are under the
+[PolyForm Noncommercial License 1.0.0](LICENSE.md): use, change and share them for any noncommercial purpose, and keep the
+license and its `Required Notice` with every copy.
+
+**Not** covered by it:
+
+- **The songs** made with Suno: all rights reserved. They may not be passed on outside of the game.
+- **Parts made by others** keep their own licenses: Three.js, PeerJS and the packages it needs, and the fonts Anton,
+  Barlow Condensed and Sedgwick Ave Display (SIL Open Font License). Every finished build contains the full texts in
+  `THIRD_PARTY_LICENSES.txt`.

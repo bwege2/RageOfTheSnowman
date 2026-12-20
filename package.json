@@ -2,6 +2,7 @@
   "name": "rage-of-the-snowman",
   "private": true,
   "version": "0.1.0",
+  "license": "SEE LICENSE IN LICENSE.md",
   "type": "module",
   "scripts": {
     "dev": "vite --port 5199 --strictPort --host 127.0.0.1",
