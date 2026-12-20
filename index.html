@@ -8,11 +8,19 @@
 <link rel="icon" href="data:,">
 <style>
 html,body{margin:0;height:100%;background:#0b1430;overflow:hidden;color:#eefaff;font-family:"Barlow Condensed",system-ui,sans-serif}
-#boot{position:fixed;inset:0;display:grid;place-items:center;font-size:3vh;letter-spacing:.1em}
+#boot{position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3vh;background:radial-gradient(circle at 50% 120%,#2b4fa8,#0b1430 70%);transition:opacity .35s}
+#boot.bye{opacity:0}
+#boot p{margin:0;font-size:2.6vh;letter-spacing:.04em}
+#boot .run{width:46vh;height:13vh;position:relative;border-bottom:.5vh solid #cfeaff}
+#boot .ball{position:absolute;left:0;bottom:0;width:13vh;height:13vh;transform-origin:0 100%;transform:translateX(calc(var(--p,0)*33vh)) scale(calc(.18 + var(--p,0)*.82));transition:transform .25s}
+#boot .ball i{display:block;width:100%;height:100%;border-radius:50%;background:radial-gradient(circle at 32% 28%,#fff 0 18%,#d8efff 45%,#8fb9ea 100%);animation:roll .7s linear infinite}
+#boot .ball i::after{content:"";position:absolute;left:58%;top:30%;width:9%;height:9%;border-radius:50%;background:#15161c;box-shadow:-2.6vh 1vh 0 #15161c}
+#boot .ball i::before{content:"";position:absolute;left:44%;top:48%;border:.9vh solid transparent;border-left:4.4vh solid #ff8a1e}
+@keyframes roll{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
-<div id="boot">…</div>
+<div id="boot"><div class="run"><div class="ball"><i></i></div></div><p>Rolling a snowman together …</p></div>
 <noscript>This snowman needs JavaScript. He also needs help.</noscript>
 <script type="module" src="/src/main.ts"></script>
 </body>

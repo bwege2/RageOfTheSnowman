@@ -6,7 +6,7 @@ import { app, type Screen } from './app.ts';
 import { div, h, span } from './dom.ts';
 import { icon } from './icon.ts';
 
-export function award(m: Moment): void { checkMedals(m).forEach((x, i) => setTimeout(() => app.toast(x.icon, t(x.name), `${t(x.text)} · +${x.coal} ${t(tr('coal', 'Kohle'))}`), i * 900)); }
+export function award(m: Moment): void { const got = checkMedals(m); if (got.length) document.querySelectorAll('.purse b').forEach((b) => { b.textContent = String(save.coal); }); got.forEach((x, i) => setTimeout(() => app.toast(x.icon, t(x.name), `${t(x.text)} · +${x.coal} ${t(tr('coal', 'Kohle'))}`), i * 900)); }
 
 app.onSecret = () => award({ event: 'code' });
 

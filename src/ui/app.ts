@@ -42,7 +42,7 @@ class App {
     this.layer = div('layer'); this.tipEl = div('wipe-tip');
     this.wipeEl = div('wipe', ...Array.from({ length: 9 }, (_, i) => h('i', { style: `--i:${i}` })), this.tipEl); this.toasts = div('toasts'); this.fpsEl = div('fps');
     this.ui = div('ui', this.layer, this.toasts);
-    document.body.replaceChildren(this.canvas, this.ui, this.wipeEl, this.fpsEl);
+    document.body.append(this.canvas, this.ui, this.wipeEl, this.fpsEl);
     const q = save.settings.quality; this.pipeline = new Pipeline(this.canvas, q === 'auto' ? 'high' : q);
     input.attach();
     input.onKey((code) => { audio.unlock(); if (code === 'F2') this.fpsEl.classList.toggle('on'); const n = KEYS[code]; if (n) { this.held.set(code, performance.now() + 380); this.navFrom = 'keys'; this.nav(n); } });
