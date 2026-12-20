@@ -105,18 +105,18 @@ function bat(): Set {
 }
 function chainsaw(): Set {
   const saw = { fx: 'hit_saw', sfx: 'hit_saw', chip: 50, guard: 190 } as const;
-  const hits: H[] = [13, 19, 25, 31].map((f) => ({ at: [f, f + 2], box: [0.2, 0.6, 1.38, 1.4], dmg: 190, str: 2, stun: [17, 15], push: [0.12, 0.14], stop: 6, jug: [1, 0, 3], ...saw }));
-  hits.push({ at: [40, 42], box: [0.2, 0.4, 1.5, 1.7], dmg: 600, str: 4, adv: [0, -9], launch: [0.07, 0.12], kd: 'soft', jug: [1, 1, 3], ...saw, guard: 300 });
+  const hits: H[] = [13, 19, 25, 31].map((f) => ({ at: [f, f + 2], box: [0.2, 0.6, 1.42, 1.4], dmg: 215, str: 2, stun: [17, 15], push: [0.12, 0.14], stop: 6, jug: [1, 0, 3], ...saw }));
+  hits.push({ at: [40, 42], box: [0.2, 0.4, 1.55, 1.7], dmg: 700, str: 4, adv: [0, -9], launch: [0.07, 0.12], kd: 'soft', jug: [1, 1, 3], ...saw, guard: 300 });
   const sp = move('spF', 'r.chainsaw.sp', 'Lumberjack', {
     f: [13, 30, 24], hits, motion: [[8, 38, 1.5]], loop: { btn: 'SP', from: 25, to: 37, n: 2 }, part: 'armR', cancel: SP, whoosh: null, cues: [{ f: 2, sfx: 'saw_rev' }], info: 'Hold to keep sawing. Eats through the guard',
   });
   return {
     names: ['Rev Slash', 'Pull Cord', 'Tree Feller', 'Falling Saw'],
-    st: { f: [11, 9, 18], whoosh: null, cues: [{ f: 3, sfx: 'saw_rev' }], hits: [11, 14, 17].map((f, i) => ({ at: [f, f + 2], box: [0.2, 0.8, 1.5, 1.42], dmg: 330, str: i === 2 ? 3 : 2, stop: i === 2 ? 10 : 5, ...(i === 2 ? { adv: [3, -2] } : { stun: [15, 13], push: [0.05, 0.08] }), jug: [1, 0, 1], ...saw } as H)) },
-    cr: { f: [11, 6, 24], inv: [[6, 12, 'air']], whoosh: null, cues: [{ f: 4, sfx: 'saw_rev' }], hits: [{ at: [11, 12], box: [0.05, 0.4, 1.05, 1.5], dmg: 350, str: 2, stun: [18, 14], push: [0, 0.05], stop: 5, ...saw }, { at: [14, 16], box: [0.05, 0.8, 1.05, 2.2], dmg: 550, str: 3, adv: [0, -13], launch: [0.014, 0.182], jug: [1, 1, 1], ...saw }] },
+    st: { f: [10, 9, 18], whoosh: null, cues: [{ f: 2, sfx: 'saw_rev' }], hits: [10, 13, 16].map((f, i) => ({ at: [f, f + 2], box: [0.2, 0.8, 1.56, 1.42], dmg: 365, str: i === 2 ? 3 : 2, stop: i === 2 ? 10 : 5, ...(i === 2 ? { adv: [3, -2] } : { stun: [15, 13], push: [0.05, 0.08] }), jug: [1, 0, 1], ...saw } as H)) },
+    cr: { f: [11, 6, 24], inv: [[6, 12, 'air']], whoosh: null, cues: [{ f: 4, sfx: 'saw_rev' }], hits: [{ at: [11, 12], box: [0.05, 0.4, 1.05, 1.5], dmg: 400, str: 2, stun: [18, 14], push: [0, 0.05], stop: 5, ...saw }, { at: [14, 16], box: [0.05, 0.8, 1.05, 2.2], dmg: 620, str: 3, adv: [0, -13], launch: [0.014, 0.182], jug: [1, 1, 1], ...saw }] },
     fw: { f: [24, 4, 19], motion: [[10, 24, 0.5]], whoosh: null, cues: [{ f: 6, sfx: 'saw_rev' }], hit: { box: [0.1, 0.2, 1.48, 1.9], dmg: 1000, str: 3, level: 'over', adv: [4, -4], ...saw, pc: { launch: [0.03, 0.1], effect: 'groundbounce' } } },
-    air: { f: [9, 8, 15], whoosh: null, cues: [{ f: 2, sfx: 'saw_rev' }], hits: [{ at: [9, 12], box: [0.05, -0.1, 1.15, 0.95], dmg: 420, str: 2, stun: [17, 13], ...saw }, { at: [13, 16], box: [0.05, -0.1, 1.15, 0.95], dmg: 420, str: 3, ...saw }] },
-    sp: [sp, od(sp, 'spF+', 'Deforestation', { motion: [[5, 38, 2.4]], armor: [3, 14, 1] }, (h, i) => ({ ...h, dmg: i === 4 ? 900 : 240, chip: 80, guard: 320 }))],
+    air: { f: [9, 8, 15], whoosh: null, cues: [{ f: 2, sfx: 'saw_rev' }], hits: [{ at: [9, 12], box: [0.05, -0.1, 1.2, 0.95], dmg: 460, str: 2, stun: [17, 13], ...saw }, { at: [13, 16], box: [0.05, -0.1, 1.2, 0.95], dmg: 460, str: 3, ...saw }] },
+    sp: [sp, od(sp, 'spF+', 'Deforestation', { motion: [[5, 38, 2.4]], armor: [3, 14, 1] }, (h, i) => ({ ...h, dmg: i === 4 ? 1000 : 270, chip: 80, guard: 320 }))],
   };
 }
 function sword(): Set {
@@ -141,7 +141,7 @@ function pan(): Set {
   const sp = spec(28, 50);
   return {
     names: ['BONK', 'Pancake Flip', 'Double Bonk', 'Skydive Skillet'],
-    st: { f: [10, 3, 20], hit: { box: [0.15, 0.9, 1.28, 1.65], dmg: 900, str: 3, adv: [5, -3], word: 'BONK!', ...b, ch: { effect: 'dizzy' }, pc: { effect: 'crumple' } } },
+    st: { f: [10, 3, 20], hit: { box: [0.15, 0.9, 1.34, 1.65], dmg: 940, str: 3, adv: [5, -3], word: 'BONK!', ...b, ch: { effect: 'dizzy' }, pc: { effect: 'crumple' } } },
     cr: { f: [9, 4, 24], inv: [[5, 10, 'air']], hit: { box: [0.05, 0.5, 0.96, 2.1], dmg: 800, str: 3, adv: [0, -12], launch: [0.004, 0.222], jug: [1, 1, 1], word: 'FLIP!', ...b } },
     fw: { f: [18, 11, 18], motion: [[6, 26, 0.6]], hits: [{ at: [18, 19], box: [0.15, 0.4, 1.2, 1.9], dmg: 450, str: 3, level: 'over', stun: [20, 16], push: [0.1, 0.15], stop: 8, word: 'BONK!', ...b }, { at: [26, 28], box: [0.15, 0.4, 1.25, 1.9], dmg: 700, str: 3, adv: [4, -5], word: 'BONK!!', ...b }] },
     air: { f: [8, 6, 14], hit: { box: [0.0, -0.1, 1.0, 1.0], dmg: 850, str: 3, ...b } },
@@ -153,14 +153,14 @@ function fish(): Set {
   const s = { fx: 'hit_slap', sfx: 'hit_slap' } as const;
   const sp = move('spF', 'r.fish.sp', 'Fish-Slapping Dance', {
     f: [12, 24, 22], motion: [[6, 30, 1.4]], part: 'armR', cancel: SP, info: 'Left, right, left, regret',
-    hits: [...[12, 18, 24].map((f): H => ({ at: [f, f + 1], box: [0.15, 0.7, 1.25, 1.55], dmg: 240, str: 2, stun: [18, 14], push: [0.1, 0.16], stop: 6, guard: 120, jug: [1, 0, 3], ...s })), { at: [33, 35], box: [0.15, 0.5, 1.4, 1.6], dmg: 600, str: 4, adv: [0, -7], launch: [0.085, 0.11], effect: 'spin', jug: [1, 1, 3], word: 'SLAP!', ...s }],
+    hits: [...[12, 18, 24].map((f): H => ({ at: [f, f + 1], box: [0.15, 0.7, 1.25, 1.55], dmg: 260, str: 2, stun: [18, 14], push: [0.1, 0.16], stop: 6, guard: 120, jug: [1, 0, 3], ...s })), { at: [33, 35], box: [0.15, 0.5, 1.4, 1.6], dmg: 600, str: 4, adv: [0, -7], launch: [0.085, 0.11], effect: 'spin', jug: [1, 1, 3], word: 'SLAP!', ...s }],
   });
   return {
     names: ['Backhand Trout', 'Jumping Salmon', 'Slap of Shame', 'Belly Flop Fish'],
-    st: { f: [8, 3, 15], hit: { box: [0.15, 0.95, 1.28, 1.5], dmg: 620, str: 3, adv: [5, -1], stop: 11, ...s }, cancel: { ...HEAVY, chain: ['stH2'] } },
+    st: { f: [8, 3, 15], hit: { box: [0.15, 0.95, 1.34, 1.5], dmg: 700, str: 3, adv: [5, -1], stop: 11, ...s }, cancel: { ...HEAVY, chain: ['stH2'] } },
     cr: { f: [8, 4, 21], inv: [[4, 9, 'air']], hit: { box: [0.05, 0.7, 0.96, 2.1], dmg: 650, str: 3, adv: [0, -10], launch: [0.011, 0.18], jug: [1, 1, 1], ...s } },
-    fw: { f: [16, 3, 17], motion: [[6, 16, 0.4]], hit: { box: [0.15, 0.9, 1.4, 1.65], dmg: 780, str: 3, adv: [9, -4], effect: 'spin', word: 'SLAP!', ...s } },
-    air: { f: [7, 7, 13], hit: { box: [0.0, 0.0, 1.05, 1.0], dmg: 700, str: 3, ...s } },
+    fw: { f: [16, 3, 17], motion: [[6, 16, 0.4]], hit: { box: [0.15, 0.9, 1.4, 1.65], dmg: 860, str: 3, adv: [9, -4], effect: 'spin', word: 'SLAP!', ...s } },
+    air: { f: [7, 7, 13], hit: { box: [0.0, 0.0, 1.1, 1.0], dmg: 780, str: 3, ...s } },
     sp: [sp, od(sp, 'spF+', 'Fish Rave', { motion: [[4, 30, 2.1]] }, (h, i) => ({ ...h, dmg: i === 3 ? 850 : 300, launch: i === 3 ? [0.04, 0.17] : undefined }))],
     extra: [
       move('stH2', 'r.fish.st2', 'Forehand Trout', { f: [7, 3, 17], part: 'armR', motion: [[2, 7, 0.3]], hit: { box: [0.15, 0.9, 1.32, 1.5], dmg: 480, str: 3, adv: [3, -4], stop: 11, ...s }, cancel: { ...HEAVY, chain: ['stH3'] } }),
@@ -200,13 +200,13 @@ function tree(): Set {
 }
 function glove(): Set {
   const g = { sfx: 'hit_boing' } as const;
-  const sp = move('spF', 'r.glove.sp', 'Extendo-Knuckle', { f: [15, 4, 34], part: 'armR', cancel: SP, dis: 1.4, hit: { box: [0.3, 0.92, 4.1, 1.32], dmg: 1000, str: 4, adv: [0, -12], launch: [0.11, 0.09], jug: [1, 1, 3], word: 'BOING!', ...g }, info: 'Reaches across half the arena. Do not miss' });
+  const sp = move('spF', 'r.glove.sp', 'Extendo-Knuckle', { f: [15, 4, 36], part: 'armR', cancel: SP, dis: 1.4, hit: { box: [0.3, 0.92, 4.1, 1.32], dmg: 950, str: 4, adv: [0, -12], launch: [0.11, 0.09], jug: [1, 1, 3], word: 'BOING!', ...g }, info: 'Reaches across half the arena. Do not miss' });
   return {
     names: ['Spring Punch', 'Jack in the Box', 'From Above', 'Drop Punch'],
-    st: { f: [12, 4, 24], dis: 0.8, hit: { box: [0.3, 0.92, 2.55, 1.32], dmg: 870, str: 3, adv: [0, -7], push: [1.2, 1.2], ...g } },
+    st: { f: [13, 4, 28], dis: 0.8, hit: { box: [0.3, 0.92, 2.5, 1.32], dmg: 800, str: 3, adv: [-1, -9], push: [1.2, 1.2], ...g } },
     cr: { f: [11, 4, 25], dis: 0.6, inv: [[7, 12, 'air']], hit: { box: [0.05, 0.8, 1.05, 2.7], dmg: 800, str: 3, adv: [0, -13], launch: [0.02, 0.2], jug: [1, 1, 1], ...g } },
     fw: { f: [18, 3, 22], dis: 0.6, hit: { box: [0.7, 0.3, 1.9, 2.0], dmg: 940, str: 3, level: 'over', adv: [2, -6], pc: { effect: 'crumple' }, ...g } },
-    air: { f: [10, 5, 16], dis: 0.6, hit: { box: [0.1, -0.4, 1.7, 0.7], dmg: 750, str: 3, ...g } },
+    air: { f: [10, 5, 16], dis: 0.6, hit: { box: [0.1, -0.4, 1.6, 0.7], dmg: 720, str: 3, ...g } },
     sp: [sp, od(sp, 'spF+', 'Extendo-Maximum', { inv: [[1, 14, 'proj']] }, (h) => ({ ...h, box: [0.3, 0.6, 6.4, 1.5], dmg: 1350, effect: 'wallbounce', launch: [0.14, 0.1] }))],
   };
 }

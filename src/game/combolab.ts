@@ -31,7 +31,7 @@ const fwd = (w: World) => (w.f[0].facing === 1 ? IN.R : IN.L);
 const flip = (bits: number) => (bits & ~3) | (bits & 1 ? 2 : 0) | (bits & 2 ? 1 : 0);
 
 /** presses the buttons of an action until it starts; returns null if it never does or the combo drops first */
-function perform(n: Node, act: Act, lag = 0): Node | null {
+function perform(n: Node, act: Act, lag = 0, quick = false): Node | null {
   const w = cloneWorld(n.w), a = w.f[0], b = w.f[1], bitsUsed: number[] = [], go = (v: number) => { bitsUsed.push(v); step(w, v, 0); };
   const air = a.y > 0;
   let bits: number;
@@ -62,6 +62,7 @@ function perform(n: Node, act: Act, lag = 0): Node | null {
   let frames = 0;
   if (act !== 'jc' && act !== 'rush' && act !== 'dash' && act !== 'jump') {
     for (; frames < (act === 'rage3' ? 900 : 140); frames++) {
+      if (quick && w.cine) return { w, seq: [...n.seq, act], dmg: b.comboDmg, hits: b.combo, last: act, frames: n.frames + frames, tape: null };
       if (w.cine || w.freeze) { go(0); if (!w.cine && !w.freeze && b.combo > hits0 && act === 'rage3') break; continue; }
       const mv = w.defs[0].moves[a.slot!];
       if (b.combo > hits0 && a.hitstop > 0 && (!mv || a.mt >= mv.last || (mv.hits.length > 1 ? (a.done & (1 << (mv.hits.length - 1))) !== 0 : true))) break;
@@ -77,20 +78,22 @@ function perform(n: Node, act: Act, lag = 0): Node | null {
 export const ACTS: Act[] = ['stL', 'crL', 'stB', 'stH', 'crH', 'fwH', 'crB', 'stH2', 'stH3', 'spN', 'spF', 'spD', 'spB', 'spN+', 'spF+', 'spD+', 'impact', 'jc', 'airL', 'airB', 'airH', 'rush', 'dash', 'jump', 'rage1', 'rage3'];
 
 export interface SearchOpts { frost?: number; rage?: number; wall?: boolean; starts?: Slot[]; beam?: number; depth?: number; dist?: number; enemy?: FighterDef; /** real mass of the opponent instead of an endless one */ real?: boolean; lag?: number; acts?: Act[] }
+/** the first blow of a combo, run until its last hit has landed */
+function begin(d: FighterDef, s: Slot, o: SearchOpts = {}): Node | null {
+  const w = arena(d, o.enemy ?? buildDef('p', 'P', { ...STARTER }), o.dist ?? 0.85, {}, o.wall ? 5.9 : 0), bits: number[] = [], go = (v: number) => { bits.push(v); step(w, v, 0); };
+  w.f[0].frost = (o.frost ?? 0) * 1000 + 1; w.f[0].rage = (o.rage ?? 0) * 1000; w.f[0].frostWait = 99999; if (!o.real) { w.f[1].hp = 1e6; w.defs[1].maxHp = 1e6; }
+  if (s === 'airH') { w.f[0].state = 'air'; w.f[0].y = 0.75; w.f[0].vy = -0.05; w.f[0].vx = 0.02; w.f[0].g = 0.0107; go(IN.RA); } else go(PRESS[s]!);
+  if (w.f[0].slot?.replace('+', '') !== s) return null;
+  const b = w.f[1], a = w.f[0]; let i = 0;
+  for (; i < 60; i++) { const mv = w.defs[0].moves[a.slot!]; if (b.combo > 0 && a.hitstop > 0 && (mv!.hits.length < 2 || a.done & (1 << (mv!.hits.length - 1)))) break; go(0); if (a.state !== 'attack') break; }
+  return b.combo > 0 ? { w, seq: [s], dmg: b.comboDmg, hits: b.combo, last: s, frames: i, tape: { prev: null, bits } } : null;
+}
 export function search(d: FighterDef, o: SearchOpts = {}): Node[] { const g = searching(d, o); for (;;) { const r = g.next(); if (r.done) return r.value; } }
 /** the same, but takes a break after every round */
 export function* searching(d: FighterDef, o: SearchOpts = {}): Generator<void, Node[]> {
   const best: Node[] = [];
   let layer: Node[] = [];
-  for (const s of o.starts ?? (['stL', 'crL', 'stB', 'stH', 'crH', 'fwH', 'crB', 'airH', 'spF', 'spN', 'spD'] as Slot[])) {
-    const w = arena(d, o.enemy ?? buildDef('p', 'P', { ...STARTER }), o.dist ?? 0.85, {}, o.wall ? 5.9 : 0), bits: number[] = [], go = (v: number) => { bits.push(v); step(w, v, 0); };
-    w.f[0].frost = (o.frost ?? 0) * 1000 + 1; w.f[0].rage = (o.rage ?? 0) * 1000; w.f[0].frostWait = 99999; if (!o.real) { w.f[1].hp = 1e6; w.defs[1].maxHp = 1e6; }
-    if (s === 'airH') { w.f[0].state = 'air'; w.f[0].y = 0.75; w.f[0].vy = -0.05; w.f[0].vx = 0.02; w.f[0].g = 0.0107; go(IN.RA); } else go(PRESS[s]!);
-    if (w.f[0].slot?.replace('+', '') !== s) continue;
-    const b = w.f[1], a = w.f[0]; let i = 0;
-    for (; i < 60; i++) { const mv = w.defs[0].moves[a.slot!]; if (b.combo > 0 && a.hitstop > 0 && (mv!.hits.length < 2 || a.done & (1 << (mv!.hits.length - 1)))) break; go(0); if (a.state !== 'attack') break; }
-    if (b.combo > 0) layer.push({ w, seq: [s], dmg: b.comboDmg, hits: b.combo, last: s, frames: i, tape: { prev: null, bits } });
-  }
+  for (const s of o.starts ?? (['stL', 'crL', 'stB', 'stH', 'crH', 'fwH', 'crB', 'airH', 'spF', 'spN', 'spD'] as Slot[])) { const n = begin(d, s, o); if (n) layer.push(n); }
   best.push(...layer);
   for (let depth = 0; depth < (o.depth ?? 14) && layer.length; depth++) {
     const next: Node[] = []; yield;
@@ -108,3 +111,23 @@ export function* searching(d: FighterDef, o: SearchOpts = {}): Generator<void, N
   return best.filter((n) => !['jc', 'rush', 'dash', 'jump'].includes(n.last)).sort((x, y) => y.dmg - x.dmg);
 }
 
+
+// ---------------------------------------------------------------------------------------------- what computer players know
+/** What really connects with these parts. Computer players find out for themselves before the fight, like everybody who
+ *  has bolted on something new. First number: damage of the whole combo. */
+export interface Knack { /** specials after the heavy attack, standing close */ close: [Slot, number][]; /** the same at the very end of its reach */ tip: [Slot, number][]; /** specials after a juggle */ air: [Slot, number][]; /** ways from the heavy attack into the finisher: close, at the tip */ rage: [Way[], Way[]] }
+type Way = Exclude<Act, 'jump'>[];
+const known = new WeakMap<FighterDef, Knack>();
+export function knack(d: FighterDef): Knack {
+  const old = known.get(d); if (old) return old;
+  const k: Knack = { close: [], tip: [], air: [], rage: [[], []] }, sp = (['spF', 'spN', 'spD'] as Slot[]).filter((s) => d.moves[s] && !d.moves[s]!.counter);
+  known.set(d, k);
+  const chain = (n: Node | null, acts: Act[]): Node | null => { for (const a of acts) { if (!n) return null; n = perform(n, a, 0, true); } return n; };
+  if (d.moves.stH) for (const far of [0, 1] as const) {
+    const n = begin(d, 'stH', { dist: far ? Math.max(1.2, d.moves.stH.reach + 0.12) : 0.95, rage: 3, frost: 1 }); if (!n) continue;
+    for (const s of sp) { const r = perform(n, s); if (r) (far ? k.tip : k.close).push([s, r.dmg]); }
+    if (d.moves.rage3) for (const way of [[], ['spN'], ['spF'], ['spD']] as Way[]) if (chain(n, [...way, 'rage3'])) k.rage[far].push(['stH', ...way, 'rage3']);
+  }
+  if (d.moves.crH) { const n = chain(begin(d, 'crH', { dist: 0.85, frost: 1 }), ['jc', 'airL', 'airH', 'dash']); if (n) for (const s of sp) { const r = perform(n, s); if (r) k.air.push([s, r.dmg]); } }
+  return k;
+}

@@ -21,7 +21,7 @@ for (const id of ids) {
     let cur: { slot: Slot; res: 0 | 1 | 2; end: number } | null = null, combo: { slot: Slot } | null = null, was = 0;
     const own = new Set(Object.keys((flip ? b : a).moves).length ? [] : []); void own;
     const close = () => { if (!cur) return; const r = rows.get(cur.slot) ?? { uses: 0, hit: 0, block: 0, dmg: 0, pun: 0 }; r.uses++; if (cur.res === 2) r.hit++; else if (cur.res === 1) r.block++; rows.set(cur.slot, r); cur = null; };
-    let last: { slot: Slot; at: number } | null = null;
+    let last: { slot: Slot; at: number } | null = null; let pm = 0, ps: Slot | null = null;
     while (w.phase !== 'over') {
       step(w, cp[0].next(w), cp[1].next(w)); const f = w.f[me], o = w.f[(1 - me) as 0 | 1];
       for (const e of w.events) {
@@ -30,7 +30,9 @@ for (const id of ids) {
         if (e.e === 'hit' && e.who === f.id) { if (cur && cur.res < 2) { const r = rows.get(cur.slot) ?? { uses: 0, hit: 0, block: 0, dmg: 0, pun: 0 }; r.pun++; rows.set(cur.slot, r); } else if (!cur && last && w.frame - last.at < 14) { const r = rows.get(last.slot)!; if (r) r.pun++; } last = null; }
       }
       if (o.combo === 0 && was > 0 && combo) { const r = rows.get(combo.slot); if (r) r.dmg += was; combo = null; } was = o.combo > 0 ? o.comboDmg : 0;
-      if (f.state === 'attack' && f.mt === 1 && f.slot) { close(); cur = { slot: f.slot, res: 0, end: 0 }; } else if (cur && f.state !== 'attack' && f.hitstop === 0) { last = cur.res < 2 ? { slot: cur.slot, at: w.frame } : null; close(); }
+      // mt stays 1 while the picture is frozen (super flash): count only the step onto the first frame
+      const fresh = f.state === 'attack' && f.mt === 1 && !!f.slot && !(pm === 1 && ps === f.slot); pm = f.state === 'attack' ? f.mt : 0; ps = f.slot;
+      if (fresh && f.slot) { close(); cur = { slot: f.slot, res: 0, end: 0 }; } else if (cur && f.state !== 'attack' && f.hitstop === 0) { last = cur.res < 2 ? { slot: cur.slot, at: w.frame } : null; close(); }
     }
     close(); games++; if (w.winner === me) wins++;
   }

@@ -4,6 +4,7 @@ import { FROST, PARRY, RAGE_MAX } from '../sim/consts.ts';
 import { backBit, fwdBit, inNeutral } from '../sim/step.ts';
 import { IN } from '../sim/types.ts';
 import type { Fighter, FighterDef, Move, Slot, StateId, World } from '../sim/types.ts';
+import { knack } from './combolab.ts';
 
 export interface Style {
   /** 0..1 each */
@@ -38,6 +39,7 @@ export class Cpu {
   private aaT = 0; private techT = -1; private seenHit = 0;
   private lastBlock = 0;
   private route: Act[] = [];
+  private dist = 1;
   readonly id: 0 | 1;
   level: number;
   style: Style;
@@ -56,6 +58,8 @@ export class Cpu {
     const react = Math.round(lerp(27, 12, this.level)), s = this.hist[Math.min(react, this.hist.length - 1)];
     const F = fwdBit(me), B = backBit(me), dist = Math.abs(op.x - me.x), away = op.x > me.x ? IN.L : IN.R;
 
+    this.dist = dist;
+
     // --- being hit, thrown, knocked down
     if (me.state === 'thrown') {
       if (me.t <= 1) this.techT = this.chance(lerp(0.04, 0.62, this.level)) ? 3 + Math.floor(this.r() * 6) : -1;
@@ -64,7 +68,7 @@ export class Cpu {
     if (me.state === 'hit' || me.state === 'airhit' || me.state === 'down' || me.state === 'getup' || me.state === 'crumple' || me.state === 'wallsplat') {
       this.queue.length = 0; this.hold = 0; this.route.length = 0; this.think = 0;
       if (me.state === 'getup' || (me.state === 'down' && me.t > me.dur - 12)) {
-        if (me.state === 'getup' && me.t === me.dur - 3 && this.chance(lerp(0.02, 0.16, this.level) * (0.5 + this.style.special))) return this.bits(me, d, me.frost > 2500 ? 'spD+' : 'spD');
+        if (me.state === 'getup' && me.t === me.dur - 3 && d.moves.spD?.inv?.some((i) => i[0] <= 4) && this.chance(lerp(0.02, 0.16, this.level) * (0.5 + this.style.special))) return this.bits(me, d, me.frost > 2500 ? 'spD+' : 'spD');
         return this.guard(me, op, od, s, away);
       }
       return this.chance(0.5) ? away : away | IN.D;
@@ -110,6 +114,10 @@ export class Cpu {
       return this.start(me, d, this.bestRoute(d, me, op));
     }
     // --- guard
+    if (op.state === 'attack' && s.state === 'attack' && this.guardT <= 0 && this.threat(op, od, s, dist)) {
+      const stance = (['spF', 'spN', 'spD'] as Slot[]).find((k) => d.moves[k]?.counter), m = od.moves[op.slot!];
+      if (stance && m && m.last - op.mt > d.moves[stance]!.counter!.from + 1 && m.hits.length && this.chance(0.75 * this.level)) return this.start(me, d, [stance]);
+    }
     if (this.threat(op, od, s, dist) && this.guardT <= 0) this.guardT = this.chance(lerp(0.2, 0.93, this.level)) ? 8 : -6;
     if (this.guardT < 0) this.guardT++;
     if (this.guardT > 0) { this.guardT--; return this.guard(me, op, od, s, away); }
@@ -118,12 +126,12 @@ export class Cpu {
     if (w.phaseT < lerp(95, 34, this.level)) { if (--this.think > 0) return this.holdBits; this.think = 9 + Math.floor(this.r() * 14); return (this.holdBits = this.chance(0.4) ? F : this.chance(0.3) ? B : 0); }
     // --- own plans
     if (--this.think > 0) return this.holdBits;
-    return this.plan(w, me, op, d, od, dist, F, B);
+    return this.plan(w, me, op, d, od, dist, F, B, s);
   }
 
   // ------------------------------------------------------------------------------------------------ plans
 
-  private plan(w: World, me: Fighter, op: Fighter, d: FighterDef, od: FighterDef, dist: number, F: number, B: number): number {
+  private plan(w: World, me: Fighter, op: Fighter, d: FighterDef, od: FighterDef, dist: number, F: number, B: number, s: Seen): number {
     const st = this.style, lv = this.level, glued = d.traits.includes('glued'), hurt = me.hp / d.maxHp;
     const pace = lerp(26, 5, lv), move = (bits: number, n: number) => { this.think = Math.max(2, Math.round(n)); this.holdBits = bits; return bits; };
     const reach = (s: Slot) => (d.moves[s]?.reach ?? 1) + 0.28;
@@ -132,7 +140,8 @@ export class Cpu {
       let best = 0, bx = 0; for (const p of w.piles) { const v = p.amt * (p.owner === this.id ? 1 : 0.5) / (0.6 + Math.abs(p.x - me.x)); if (p.t > 26 && Math.abs(p.x - me.x) < Math.abs(op.x - p.x) + 0.5 && v > best) { best = v; bx = p.x; } }
       if (best > 130 && hurt < 1.02) { const dir = bx > me.x ? IN.R : IN.L; return Math.abs(bx - me.x) < 1.9 ? this.go(dir | IN.DASH, 2) : move(dir, 8); }
     }
-    if (me.rage >= RAGE_MAX && dist < 1.5 && this.chance(0.08 * lv)) return this.start(me, d, ['rage3']);
+    // beginners simply throw the finisher at you and hope
+    if (me.rage >= RAGE_MAX && dist < 1.5 && this.chance(0.03 * (1 - lv))) return this.start(me, d, ['rage3']);
     if (op.state === 'down' || op.state === 'getup') {
       // okizeme
       if (dist > 1.5) return glued ? move(0, 6) : dist > 2.6 && this.chance(0.5) ? this.dash(F) : move(F, 4);
@@ -151,7 +160,7 @@ export class Cpu {
       if (c < 0.34 + st.aggression * 0.36) return this.start(me, d, this.string(d, me));
       if (c < 0.62 + st.aggression * 0.2) { this.guardT = 8 + Math.floor(this.r() * 14); this.low = true; return B | IN.D; }
       if (c < 0.74 && !glued) return this.go(B | IN.DASH, 2);
-      if (c < 0.80) return this.start(me, d, ['fwH']);
+      if (c < 0.80) return this.start(me, d, this.slow(d, me, op, s));
       if (c < 0.83 + 0.06 * st.impact && me.frost > 2500) return this.start(me, d, ['impact']);
       return move(glued ? 0 : B, 4 + pace * 0.6);
     }
@@ -179,14 +188,20 @@ export class Cpu {
 
   // ------------------------------------------------------------------------------------------------ routes
 
-  private ender(d: FighterDef, me: Fighter): Act {
-    const c = this.r(), rich = me.frost > 3200 && this.chance(this.level * 0.6);
-    const opts: Slot[] = ['spF', 'spN', 'spD'];
-    if (d.loadout.armR === 'pan' || d.loadout.armR === 'cane' || d.loadout.armR === 'glove') opts.shift();
-    if (d.loadout.back === 'fireworks' || d.loadout.back === 'sack') opts.pop();
-    if (d.loadout.head === 'laser') opts.splice(opts.indexOf('spN'), 1);
-    const s = opts[Math.floor(c * opts.length)] ?? 'spN';
-    return rich ? (`${s}+` as Slot) : s;
+  private ender(d: FighterDef, me: Fighter, juggle = false): Act {
+    const rich = me.frost > 3200 && this.chance(this.level * 0.6);
+    // what really connects with these parts; the less experienced the more guessing
+    let l = this.chance(1.25 * (1 - this.level)) ? (['spF', 'spN', 'spD'] as Slot[]).map((s): [Slot, number] => [s, 1]) : juggle ? knack(d).air : this.dist > 1.25 ? knack(d).tip : knack(d).close;
+    l = l.filter(([s]) => d.moves[s]); if (!l.length) return 'wait';
+    const top = Math.max(...l.map((x) => x[1])), w = l.map((x) => (x[1] / top) ** 4); let c = this.r() * w.reduce((a, b) => a + b, 0), i = 0;
+    while (i < l.length - 1 && (c -= w[i]) > 0) i++;
+    const s = l[i][0]; return rich && d.moves[`${s}+` as Slot] ? (`${s}+` as Slot) : s;
+  }
+  /** the slow heavy attack: good players keep it for somebody who sits in the guard (from above) or who cannot answer */
+  private slow(d: FighterDef, me: Fighter, op: Fighter, s: Seen): Act[] {
+    const h = d.moves.fwH?.hits[0], sits = s.state === 'guard' || s.state === 'block' || s.state === 'crouch' || op.state === 'block';
+    if (this.chance(1.15 - this.level) || (sits && (h?.level === 'over' || (h?.adv?.[1] ?? -9) >= -5))) return ['fwH'];
+    return this.string(d, me);
   }
   private string(d: FighterDef, me: Fighter): Act[] {
     const c = this.r(), e = this.ender(d, me);
@@ -198,17 +213,19 @@ export class Cpu {
     if (c < 0.86) return ['stL', 'stB', 'crH', 'jc', 'airL', 'airB', 'airH'];
     return ['stL', 'stL', 'stB', 'throw'];
   }
-  private launcher(d: FighterDef, me: Fighter): Act[] { return this.level > 0.35 ? ['crH', 'jc', 'airL', this.chance(0.5) ? 'airL' : 'airB', 'airH', 'dash', this.ender(d, me)] : ['crH']; }
+  private launcher(d: FighterDef, me: Fighter): Act[] { return this.level > 0.35 ? ['crH', 'jc', 'airL', this.chance(0.5) ? 'airL' : 'airB', 'airH', 'dash', this.ender(d, me, true)] : ['crH']; }
   private poke(d: FighterDef, me: Fighter): Act[] {
-    const c = this.r(); const e = this.ender(d, me);
+    const c = this.r(), e = this.ender(d, me), j = d.moves.stL;
+    // a long left arm is a spear: annoy people from outside their reach
+    if (j && j.reach > 1.28 && this.level > 0.3 && this.dist < j.reach + 0.12 && this.chance(0.45)) return this.dist < (d.moves.stH?.reach ?? 0) + 0.05 ? ['stL', 'stH', e] : this.chance(0.5) ? ['stL', 'stL'] : ['stL'];
     if (c < 0.45) return this.level > 0.3 ? ['stH', e] : ['stH'];
     if (c < 0.6 && me.frost > 3600 && this.level > 0.55) return ['stH', 'rush', 'stB', 'stH', e];
-    if (c < 0.75) return ['crB']; if (c < 0.88) return ['stB', 'stH', e]; return ['fwH'];
+    if (c < 0.75) return ['crB']; if (c < 0.88 || this.chance(this.level * 1.3)) return ['stB', 'stH', e]; return ['fwH'];
   }
   bestRoute(d: FighterDef, me: Fighter, op: Fighter): Act[] {
     const full = me.rage >= RAGE_MAX, near = this.level > 0.5, e = this.ender(d, me);
     if (this.level < 0.3) return ['stH'];
-    if (full && near && this.chance(0.7)) return ['stB', 'stH', 'spN', 'rage3'];
+    if (full && near && this.chance(0.8)) { const k = knack(d).rage[0]; if (k.length) return ['stB', ...k[Math.floor(this.r() * k.length)]]; }
     if (me.rage >= 1000 && near && op.hp < 3500) return ['stB', 'stH', 'spN', 'rage1'];
     return this.chance(0.5) ? ['stB', ...this.launcher(d, me)] : ['stB', 'stH', ...(me.frost > 4200 && near ? (['rush', 'stB', 'stH'] as Act[]) : []), e];
   }
@@ -223,6 +240,7 @@ export class Cpu {
   private punish(d: FighterDef, me: Fighter, dist: number, left: number): Act[] | null {
     const can = (s: Slot, pad = 0) => { const m = d.moves[s]; return m && m.hits.length && m.first + pad <= left && dist < m.reach + 0.2; };
     const e = this.ender(d, me), lv = this.level;
+    if (me.rage >= RAGE_MAX && lv > 0.3 && can('rage3', 2) && this.chance(0.6)) return ['rage3'];
     if (can('stH', 2) && can('stB') && lv > 0.45) return this.bestRoute(d, me, me);
     if (can('crH', 1) && dist < 1.05) return this.launcher(d, me);
     if (can('stH')) return lv > 0.25 ? ['stH', e] : ['stH'];
@@ -243,6 +261,9 @@ export class Cpu {
     return BITS[a] ?? 0;
   }
   private start(me: Fighter, d: FighterDef, r: Act[]): number {
+    // full Rage gauge: every heavy attack that hits may become the finisher (if it is blocked, combo() stops in time)
+    const h = r.indexOf('stH');
+    if (me.rage >= RAGE_MAX && h >= 0 && this.level > 0.3 && !r.includes('rage3') && this.chance(0.35 + 0.6 * this.level)) { const k = knack(d).rage[this.dist > 1.25 ? 1 : 0]; if (k.length) r = [...r.slice(0, h), ...k[Math.floor(this.r() * k.length)]]; }
     const first = r[0]; this.queue = r.slice(1); this.qT = 0; this.think = 0;
     const b = this.bits(me, d, first); this.hold = 1; this.holdBits = b & 15;
     if (first === 'spB' && this.chance(0.35)) { this.hold = 24 + Math.floor(this.r() * 24); this.holdBits = b; }
@@ -277,7 +298,9 @@ export class Cpu {
   private airborne(me: Fighter, op: Fighter, d: FighterDef, dist: number): number {
     if (me.airUsed) return 0;
     const m: Move | undefined = d.moves.airH;
-    if (me.vy < 0.02 && me.y < 1.5 && dist < (m?.reach ?? 1) + 0.35 && me.y - (m?.first ?? 8) * 0.09 < op.y + 1.1) {
+    // press so late that the blow lands just before the feet do, but not too late
+    const g = d.jumpG, land = (me.vy + Math.sqrt(Math.max(0, me.vy * me.vy + 2 * g * me.y))) / g, spare = land - (m?.first ?? 8);
+    if (me.vy < 0.02 && spare >= 1 && (spare <= 8 || op.y > 0.3) && dist < (m?.reach ?? 1) + 0.35) {
       this.queue = op.y > 0 ? ['airH'] : this.level > 0.4 ? ['stB', 'stH', this.ender(d, me)] : [];
       this.qT = 0; return this.chance(0.75) ? IN.RA : IN.BA;
     }
