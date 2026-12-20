@@ -5,7 +5,7 @@ import type { BodyModel, BuildCtx, Face, HatId, PartModel, PartState, Segment, T
 import { makeCtx } from '../assets/mat.ts';
 import { buildArm, buildBack, buildBase, buildBody, buildBossArm, buildBossBody, buildHat, buildHeadPart, buildProjectile, createTrail, type ProjectileModel } from '../assets/registry.ts';
 import { CHANNELS, STAND, type Pose } from './pose.ts';
-import { applyPose, attachPart } from './rig.ts';
+import { applyPose, attachPart, layOf } from './rig.ts';
 import { faceAt, moveClip, sample, stateClip, type Baked } from './anim.ts';
 import type { Fighter, FighterDef, GameEvent, Move, World } from '../sim/types.ts';
 
@@ -235,7 +235,7 @@ export class FighterView {
     const hover = this.def.traits.includes('levitate') && !this.def.boss && f.state !== 'down' && f.state !== 'getup' && f.hp > 0 ? 0.1 + Math.sin(time * 2.1) * 0.03 : 0;
     if (this.crowd > 0.001) { P.lean -= this.crowd * 44; P.mx -= this.crowd * 0.12; P.hx -= this.crowd * 0.26; P.hnod -= this.crowd * 22; }
     const heads = FighterView.heads; if (heads > 1) P.hy += 0.16 * (heads - 1);
-    applyPose(this.body, P, { x: x + ox, y: y + hover, z: ov?.z ?? 0, facing, lift, rolling: this.roll, scale: sc });
+    applyPose(this.body, P, { x: x + ox, y: y + hover, z: ov?.z ?? 0, facing, lift, lay: lift ? layOf(basePart) : undefined, rolling: this.roll, scale: sc });
     if (heads > 1) this.body.head.scale.multiplyScalar(heads);
     // wheels, spring and chair stay under the ball
     if (basePart && !this.def.boss) { const k = this.body.dims.headY / 1.5; basePart.object.position.set(P.bx * k, Math.max(0, P.by) * k, P.bz * k); }

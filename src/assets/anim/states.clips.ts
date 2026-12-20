@@ -182,13 +182,14 @@ const crumple: Clip = { id: 'crumple', blend: 2, face: [[0, 'shock'], [0.25, 'pa
   { t: 0.55, p: { lean: 26, crouch: 0.7, roll: -3, hnod: 26, hx: 0.05, lx: 0.3, ly: 0.5, lz: -0.18, lp: -10, rx: 0.28, ry: 0.45, rz: 0.28, rp: 0, twist: -20 } },
   { t: 0.8, p: { lean: 44, crouch: 1, roll: 2, hnod: 44, hx: 0.1, hy: -0.05, lx: 0.4, ly: 0.3, lz: -0.2, lp: -20, rx: 0.36, ry: 0.28, rz: 0.3, rp: -10, twist: -20 } },
   { t: 1, p: { lean: 62, crouch: 1, bsq: 0.1, msq: 0.1, hnod: 60, hx: 0.16, hy: -0.16, lx: 0.7, ly: 0.1, lz: -0.3, lp: 0, rx: 0.6, ry: 0.1, rz: 0.4, rp: 0, twist: -20 }, e: 'in' } ] };
-const splat: P = { x: -0.08, lean: -6, twist: -88, crouch: 0, bsq: -0.28, msq: -0.3, hsq: -0.28, hturn: 80, hnod: -18, hx: -0.05,
-  lx: -0.12, ly: 1.62, lz: -0.6, lp: 95, lw: 0, rx: -0.14, ry: 1.5, rz: 0.75, rp: 85, rw: 0 };
+// flat against an invisible wall: arms and legs like a star, the face towards the camera, then he slides down
+const splat: P = { x: -0.08, lean: -4, twist: -86, crouch: 0, bsq: -0.28, msq: -0.3, hsq: -0.28, hturn: 82, hnod: -10, htilt: -14, hx: -0.04,
+  lx: 0.66, ly: 1.62, lz: -0.1, lp: 44, lw: 0, rx: -0.72, ry: 1.5, rz: 0.16, rp: 138, rw: 0 };
 const wallsplat: Clip = { id: 'wallsplat', blend: 1, face: [[0, 'shock'], [0.5, 'dizzy']], keys: [
   { t: 0, p: splat },
-  { t: 0.12, p: { ...splat, bsq: -0.2, msq: -0.22, hsq: -0.2, ly: 1.66, ry: 1.56 }, e: 'out' },
-  { t: 0.5, p: { ...splat, bsq: -0.2, msq: -0.22, hsq: -0.2, hnod: -10, htilt: 6 } },                    // sticks
-  { t: 1, p: { ...splat, crouch: 0.85, bsq: -0.08, msq: -0.1, hsq: -0.08, lean: -2, hnod: 12, htilt: 12, ly: 1.5, ry: 1.36, lp: 110, rp: 70 }, e: 'in' } ] };   // peels off and slides down, hands stay high
+  { t: 0.12, p: { ...splat, bsq: -0.18, msq: -0.2, hsq: -0.16, ly: 1.76, ry: 1.64, htilt: -18 }, e: 'out' },
+  { t: 0.5, p: { ...splat, bsq: -0.2, msq: -0.22, hsq: -0.2, ly: 1.6, ry: 1.46, hnod: -4, htilt: -8 } },                   // sticks
+  { t: 1, p: { ...splat, crouch: 0.85, bsq: -0.08, msq: -0.1, hsq: -0.08, lean: -2, hnod: 12, htilt: 16, lx: 0.6, ly: 1.16, lp: 20, rx: -0.62, ry: 1.0, rp: 164 }, e: 'in' } ] };   // peels off and slides down, the arms follow late
 const dz: P = { crouch: 0.25, twist: -30, lx: 0.36, ly: 0.82, lz: -0.34, lp: -30, rx: 0.12, ry: 0.74, rz: 0.52, rp: -50 };
 const dizzy: Clip = { id: 'dizzy', loop: true, len: 76, face: 'dizzy', keys: [
   { t: 0, p: { ...dz, lean: 12, roll: 0, mx: 0.04, hx: 0.12, hz: 0, hnod: 14, htilt: 0, ly: 0.78 } },

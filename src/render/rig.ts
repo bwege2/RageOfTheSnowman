@@ -19,6 +19,19 @@ export interface RigInput {
   rolling: number;
   /** overall scale */
   scale?: number;
+  /** how far the lower part reaches to the front and to the back: a lying body rests on that */
+  lay?: readonly [number, number];
+}
+const BALL = 0.42, lays = new WeakMap<object, readonly [number, number]>(), box = new THREE.Box3();
+/** front and back of a lower part, measured once. Thin handles and aerials may sink into the snow */
+export function layOf(part: { object: THREE.Object3D } | null | undefined): readonly [number, number] | undefined {
+  if (!part) return undefined; let l = lays.get(part);
+  if (!l) {
+    const o = part.object, p = o.parent, at = o.position.clone(), q = o.quaternion.clone(), s = o.scale.clone(); o.removeFromParent(); o.position.set(0, 0, 0); o.quaternion.identity(); o.scale.set(1, 1, 1); o.updateMatrixWorld(true); box.setFromObject(o);
+    p?.add(o); o.position.copy(at); o.quaternion.copy(q); o.scale.copy(s); o.updateMatrixWorld(true);
+    const c = (v: number) => Math.min(0.56, Math.max(BALL, v)); l = [c(box.max.x), c(-box.min.x)]; lays.set(part, l);
+  }
+  return l;
 }
 
 export function applyPose(body: BodyModel, p: Pose, i: RigInput): void {
@@ -55,6 +68,8 @@ export function applyPose(body: BodyModel, p: Pose, i: RigInput): void {
   q1.setFromAxisAngle(Z, -p.flip * D).multiply(q2.setFromAxisAngle(Y, p.spin * D)).multiply(q3.setFromAxisAngle(X, p.roll * D));
   v1.set(0, pivot, 0); v2.copy(v1).applyQuaternion(q1); v1.sub(v2);
   v1.x += p.x * k; v1.y += p.y * k;
+  // clips are made for the snowball: somebody who lies down leaves the height of wheels and springs behind and rests on their edge
+  const s = Math.sin(p.flip * D); v1.y += Math.max(0, (i.lay?.[s > 0 ? 0 : 1] ?? BALL) - BALL) * Math.abs(s) - lift * Math.min(1, 1 - Math.cos(p.flip * D));
   r.position.set(i.x + v1.x * i.facing * sc, i.y + v1.y * sc, (i.z ?? 0) + v1.z * sc);
   r.quaternion.set(q1.x, q1.y * i.facing, q1.z * i.facing, q1.w);
   r.scale.set(i.facing * sc, sc, sc);
