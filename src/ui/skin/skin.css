@@ -371,3 +371,11 @@ html.calm .hp-crack, html.calm .frost-melt, html.calm .bind.listen, html.calm .t
   .title .logo, .press, .timer.late, .entry.is-focus::after, .card-perk.is-focus::after, .card-perk .ic::before, .item.is-focus .burst, .hp-crack, .hp::after, .rage-lvl::after, .ticker > b::before { animation:none !important; }
   .ann, .ann.go, .ann.ko { animation-duration:.12s; }
 }
+
+/* the snowball next to the Frost gauge: how long until something can be thrown again */
+.frost .ammo { position:absolute; left:calc(100% + var(--u)*.6); top:50%; width:calc(var(--u)*3.4); height:calc(var(--u)*3.4); margin-top:calc(var(--u)*-1.7); border-radius:50%; border:calc(var(--u)*.35) solid var(--ink); box-sizing:border-box; background:conic-gradient(#fff var(--a,360deg),#3b4468 0); }
+.p2 .frost .ammo { left:auto; right:calc(100% + var(--u)*.6); }
+.frost .ammo.is-ready { background:radial-gradient(circle at 35% 30%,#fff 0 45%,#bfe6ff 46%); box-shadow:0 0 0 calc(var(--u)*.2) #fff; animation:ammo-in .22s ease-out; }
+.frost .ammo.is-empty { animation:ammo-no .28s linear; box-shadow:0 0 0 calc(var(--u)*.35) var(--red); }
+@keyframes ammo-in { 0% { transform:scale(1.6); } 100% { transform:scale(1); } }
+@keyframes ammo-no { 0%,100% { transform:translateX(0); } 25% { transform:translateX(calc(var(--u)*-.6)); } 75% { transform:translateX(calc(var(--u)*.6)); } }

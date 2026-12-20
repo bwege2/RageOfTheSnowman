@@ -37,7 +37,7 @@ export const FOES: Record<CostumeId, Opponent> = {
     says: { glitch: [tr('Let me try that again.', 'Ich versuche es noch einmal.'), tr('Here is an improved version:', 'Hier ist eine verbesserte Version:')] },
   },
   klaus: {
-    id: 'klaus', boss: false, name: tr('Gluey Klaus', 'Klebe-Klaus'), title: tr('Activist, Immobile', 'Aktivist, unbeweglich'), voice: 'snowman', style: st('zoner', { throws: 0.5, zoning: 0.4 }), loadout: { armR: 'glove', armL: 'cane', head: 'gatling', back: 'elf' }, traits: ['glued'], hp: 0.88, mods: { push: 0.02, dmg: 0.88 },
+    id: 'klaus', boss: false, name: tr('Gluey Klaus', 'Klebe-Klaus'), title: tr('Activist, Immobile', 'Aktivist, unbeweglich'), voice: 'snowman', style: st('zoner', { throws: 0.5, zoning: 0.4 }), loadout: { armR: 'glove', armL: 'cane', head: 'gatling', back: 'elf' }, traits: ['glued'], hp: 1, mods: { push: 0.02, dmg: 0.96 },
     hint: tr('Glued to the floor. Cannot walk, cannot be pushed, has a lot of time.', 'Klebt am Boden. Kann nicht laufen, lässt sich nicht schieben, hat viel Zeit.'),
     intro: [tr('I am stuck here for the planet. Also I used too much glue.', 'Ich klebe hier fürs Klima. Und weil es zu viel Kleber war.'), tr('We shall not be moved! Seriously, I tried.', 'Wir weichen nicht! Ehrlich, ich habe es versucht.')],
     win: [tr('Traffic has been blocked. And so were you.', 'Der Verkehr steht still. Und du liegst.')], lose: [tr('Could somebody… unglue me, please?', 'Könnte mich bitte … jemand ablösen?'), tr('I came here by plane, you know.', 'Ich bin übrigens mit dem Flugzeug angereist.')],

@@ -9,7 +9,7 @@ export const STARTER: Loadout = { armL: 'twig', armR: 'twig', head: 'carrot', ba
 
 export function baseMods(): Mods {
   return {
-    dmg: 1, def: 1, walk: 1, dash: 1, jump: 1, push: 1, frostRegen: 1, rageGain: 1, frostCost: 1, pile: 1, pileSteal: 1, snowballs: 0,
+    dmg: 1, def: 1, walk: 1, dash: 1, jump: 1, push: 1, frostRegen: 1, rageGain: 1, frostCost: 1, pile: 1, pileSteal: 1, 
     poisonSnow: 0, freezeSnow: 0, lifesteal: 0, thorns: 0, counterDmg: 0, throwDmg: 1, comboDmg: 0, lowHpDmg: 0, parryHeal: 0, parryRage: 0,
     revive: 0, impactFree: 0, slowOnHeavy: 0, zap: 0, elfHelper: 0, regen: 0, superDmg: 1, chipTaken: 1, firstHit: 0, coffee: 0,
   };

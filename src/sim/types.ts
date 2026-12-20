@@ -152,6 +152,8 @@ export interface Move {
   armor?: [number, number, number];
   cancel?: CancelDef;
   proj?: [number, ProjDef | 'random'][];
+  /** ranged specials: frames until the next one */
+  reload?: number;
   /** reflects projectiles during these frames */
   reflect?: [number, number];
   /** costs: frost and rage in points (1000 = bar / level), hp in mass */
@@ -189,7 +191,7 @@ export type Trait =
 export interface Mods {
   dmg: number; def: number; walk: number; dash: number; jump: number; push: number;
   frostRegen: number; rageGain: number; frostCost: number;
-  pile: number; pileSteal: number; snowballs: number; poisonSnow: number; freezeSnow: number;
+  pile: number; pileSteal: number; poisonSnow: number; freezeSnow: number;
   lifesteal: number; thorns: number; counterDmg: number; throwDmg: number; comboDmg: number; lowHpDmg: number;
   parryHeal: number; parryRage: number; revive: number; impactFree: number; slowOnHeavy: number; zap: number;
   elfHelper: number; regen: number; superDmg: number; chipTaken: number; firstHit: number; coffee: number;
@@ -268,6 +270,8 @@ export interface Fighter {
   loose: number;
   // status effects (frames left)
   burn: number; poison: number; slow: number; noseless: number; shockT: number;
+  /** frames until the next ranged special, and how long that was in the beginning */
+  reload: number; reloadOf: number;
   // input
   prev: number; cur: number;
   /** age of the last press of every button, and the directions held then */
@@ -305,7 +309,7 @@ export type GameEvent =
   | { e: 'armor'; who: 0 | 1; x: number; y: number; dir: 1 | -1 }
   | { e: 'parry'; who: 0 | 1; x: number; y: number; perfect: boolean; dir: 1 | -1 }
   | { e: 'cue'; who: 0 | 1; cue: Cue; x: number; y: number; dir: 1 | -1 }
-  | { e: 'state'; who: 0 | 1; s: 'jump' | 'doublejump' | 'land' | 'dashF' | 'dashB' | 'rush' | 'getup' | 'down' | 'bounce' | 'wall' | 'throwtech' | 'grab' | 'slam' | 'burnout' | 'burnoutEnd' | 'rage' | 'dizzy' | 'revive' | 'crumple' | 'reversal' | 'guardbreak'; x: number; y: number; v?: number }
+  | { e: 'state'; who: 0 | 1; s: 'jump' | 'doublejump' | 'land' | 'dashF' | 'dashB' | 'rush' | 'getup' | 'down' | 'bounce' | 'wall' | 'throwtech' | 'grab' | 'slam' | 'burnout' | 'burnoutEnd' | 'empty' | 'rage' | 'dizzy' | 'revive' | 'crumple' | 'reversal' | 'guardbreak'; x: number; y: number; v?: number }
   | { e: 'flash'; who: 0 | 1; level: 1 | 3; move: string }
   | { e: 'pile'; x: number; fromX: number; fromY: number; amt: number; uid: number }
   | { e: 'pickup'; who: 0 | 1; x: number; amt: number; own: boolean }

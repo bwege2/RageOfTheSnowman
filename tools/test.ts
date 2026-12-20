@@ -6,6 +6,8 @@ import { FROST_MAX, RAGE_MAX } from '../src/sim/consts.ts';
 import { inNeutral, step } from '../src/sim/step.ts';
 import type { FighterDef, Slot, World } from '../src/sim/types.ts';
 import { FOES, BOSSES, foeDef } from '../src/game/opponents.ts';
+import { STYLES } from '../src/game/ai.ts';
+import { KITS, trial } from './spam.ts';
 import { cloneWorld, createWorld, hashWorld } from '../src/sim/world.ts';
 
 let pass = 0; const fails: string[] = [];
@@ -99,6 +101,21 @@ checkMoves('all', D(), ['impact']);
   const c = arena(D({ armR: 'pan' }), D(), 0.95); let cnt = false;
   run(c, 90, tap(0, IN.SP | IN.R), tap(3, IN.RA), () => { for (const e of c.events) if (e.e === 'hit' && e.who === 1 && e.move === 'r.pan.x1') cnt = true; });
   ok(cnt, 'pan counter catches a strike');
+}
+{ // ranged specials need a break, Overdrive does not, other specials neither
+  const w = arena(D(), D(), 6); let shots = 0, empty = 0;
+  run(w, 300, (i) => IN.L | (i % 4 < 2 ? IN.SP : 0), 0, () => { for (const e of w.events) { if (e.e === 'proj' && e.what === 'spawn') shots++; if (e.e === 'state' && e.s === 'empty') empty++; } });
+  ok(shots === 2, `holding the snowball button gives two in five seconds (${shots})`); ok(empty > 5, 'an empty hand is reported');
+  const o = arena(D(), D(), 6); let od = 0;
+  run(o, 140, (i) => (i === 0 ? IN.SP | IN.L : i === 60 ? IN.SP | IN.PA | IN.L : 0), 0, () => { for (const e of o.events) if (e.e === 'proj' && e.what === 'spawn' && e.id === 'snowball_ice') od++; });
+  ok(od === 1, 'Overdrive ignores the reload time');
+  const c = arena(D(), D(), 6); run(c, 70, (i) => (i === 0 ? IN.SP | IN.L : i === 60 ? IN.SP : 0), 0); ok(c.f[0].slot === 'spN', 'the nose works while the snowball is reloading');
+}
+{ // pressing one button for ever must not beat a decent opponent
+  for (const k of ['ball', 'bat', 'glove', 'laser', 'elf'] as const) {
+    let won = 0; const foe = FOES.dennis; STYLES.x = foe.style; for (let g = 0; g < 10; g++) if (trial(D(KITS[k][0]), foeDef(foe), 'x', KITS[k][1], 'dumb', 0.6, g).win === 1) won++;
+    ok(won <= 2, `${k} spam loses (${won} of 10 won)`);
+  }
 }
 { // cannot be hit twice by the same jab, push boxes keep distance
   const w = arena(D(), D(), 0.3);

@@ -1,6 +1,7 @@
 // Helpers that keep the move tables short. Frame data is written the way fighting game players read it:
 // f: [startup, active, recovery], the first active frame is frame `startup`.
 import type { Box, HitDef, Move, MoveSpec, Slot } from '../types.ts';
+import { RELOAD } from '../consts.ts';
 import type { SfxName } from '../../audio/names.ts';
 
 export type H = Partial<HitDef> & { box: Box | Box[]; dmg: number; at?: [number, number] };
@@ -46,7 +47,8 @@ export function finalize(m: MoveSpec): Move {
   if (m.motion && first) for (const [a, b, d] of m.motion) if (a < first) reach += d * Math.min(1, (first - a) / (b - a + 1));
   if (m.grab) { first = m.grab.from; last = m.grab.to; reach = Math.max(reach, m.grab.range); }
   if (m.proj?.length) { const p = m.proj[0]; first = first || p[0]; last = Math.max(last, m.proj[m.proj.length - 1][0]); reach = Math.max(reach, p[1] === 'random' ? 3 : p[1].kind === 'beam' ? 8 : 4.5); }
-  return { ...m, first, last, reach, top };
+  const reload = m.reload ?? (m.proj?.length && m.slot.startsWith('sp') ? RELOAD : undefined);
+  return { ...m, ...(reload ? { reload } : {}), first, last, reach, top };
 }
 
 /** Overdrive version: same move with changes */

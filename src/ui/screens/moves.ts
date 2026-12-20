@@ -28,7 +28,7 @@ const RULES: [string, T][] = [
   ['{PA} + {SP}', tr('Overdrive: every special has an expensive version.', 'Overdrive: Von jedem Spezial gibt es eine teure Version.')],
   ['{DASH}', tr('Dash (or tap a direction twice). Through your own snow: mass comes back. After a normal hit: Powder Rush, costs two bars.', 'Dash (oder Richtung doppelt tippen). Durch eigenen Schnee: Masse kommt zurück. Nach einem normalen Treffer: Pulverrausch, kostet zwei Balken.')],
   ['{TH}', tr('Throw. Goes through every guard. Press it at the same time to escape.', 'Wurf. Geht durch jede Deckung. Im selben Moment drücken, um zu entkommen.')],
-  ['{B} + {SP}', tr('Snowball, made of your own body. Hold to make a big one.', 'Schneeball aus eigener Produktion. Gedrückt halten für einen großen.')],
+  ['{B} + {SP}', tr('Snowball, made of your own body. Hold to make a big one. After everything that flies (and the boxing glove) you need about two seconds to make the next one: watch the small snowball next to the Frost gauge. Overdrive does not wait.', 'Schneeball aus eigener Produktion. Gedrückt halten für einen großen. Nach allem, was fliegt (und dem Boxhandschuh), dauert der nächste etwa zwei Sekunden: Das zeigt der kleine Schneeball neben der Frostleiste. Overdrive wartet nicht.')],
   ['{D} + {RG}', tr('Snowball Effect, costs one Rage level: you become the problem.', 'Schneeballeffekt, kostet eine Wutstufe: Du wirst zum Problem.')],
   ['{RG}', tr('Rage is full: the finisher of your right arm. Film it.', 'Wut ist voll: der Finisher deines rechten Arms. Mitfilmen.')],
   ['{TAUNT}', tr('Taunt. Gives Rage. Costs friends.', 'Verspotten. Bringt Wut. Kostet Freunde.')],

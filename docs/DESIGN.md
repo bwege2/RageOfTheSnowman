@@ -142,6 +142,9 @@ Holding `PA` while pressing `SP` makes the special an **Overdrive** version.
 ### Snow is life
 - Every lost point is snow. About 40 % of it lands as **snow piles** on the floor behind the one who was hit.
 - **Dashing through a pile picks it up**: full value for the one who lost it, half for the thief, plus frost gauge.
+- Ranged specials share one reload time (`RELOAD`, 110 frames after the move; the boxing glove counts as ranged). Overdrive ignores it.
+  Before that, throwing for ever won 94 to 100 % of all fights; `tools/spam.ts` measures it.
+- The computer learns: an attack that comes again and again gets blocked, parried and answered in its gaps.
 - Piles melt after 12 s. Snowballs cost a little of your own mass, and that mass also ends up as a pile.
 - Light fighters (low mass) walk faster; heavy ones hit harder and fly less far.
 

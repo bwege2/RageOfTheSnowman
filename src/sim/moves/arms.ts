@@ -16,6 +16,7 @@
 //   tree     reach, damage, armour, and enough recovery to make a coffee
 //   glove    longest reach, horrible when it misses
 //   chicken  no damage, fills the Rage gauge absurdly fast
+import { RELOAD } from '../consts.ts';
 import type { ArmId } from '../../assets/contracts.ts';
 import type { SfxName } from '../../audio/names.ts';
 import type { VfxKind } from '../../assets/contracts.ts';
@@ -200,7 +201,7 @@ function tree(): Set {
 }
 function glove(): Set {
   const g = { sfx: 'hit_boing' } as const;
-  const sp = move('spF', 'r.glove.sp', 'Extendo-Knuckle', { f: [15, 4, 36], part: 'armR', cancel: SP, dis: 1.4, hit: { box: [0.3, 0.92, 4.1, 1.32], dmg: 860, str: 4, adv: [0, -14], launch: [0.11, 0.09], jug: [1, 1, 3], word: 'BOING!', ...g }, info: 'Reaches across half the arena. Do not miss' });
+  const sp = move('spF', 'r.glove.sp', 'Extendo-Knuckle', { f: [15, 4, 36], reload: RELOAD, part: 'armR', cancel: SP, dis: 1.4, hit: { box: [0.3, 0.92, 4.1, 1.32], dmg: 860, str: 4, adv: [0, -14], launch: [0.11, 0.09], jug: [1, 1, 3], word: 'BOING!', ...g }, info: 'Reaches across half the arena. Do not miss' });
   return {
     names: ['Spring Punch', 'Jack in the Box', 'From Above', 'Drop Punch'],
     st: { f: [13, 4, 31], dis: 0.8, hit: { box: [0.3, 0.92, 2.5, 1.32], dmg: 770, str: 3, adv: [-1, -10], push: [1.2, 0.8], ...g } },

@@ -20,12 +20,15 @@ const W = {
 class Side {
   readonly el: HTMLElement; private fill: HTMLElement; private trail: HTMLElement; private snow: HTMLElement; private frost: HTMLElement[]; private frostBox: HTMLElement; private rage: HTMLElement; private rageBox: HTMLElement; private lvl: HTMLElement;
   private kg: HTMLElement; readonly combo: HTMLElement; private hits: HTMLElement; private dmg: HTMLElement; private rank: HTMLElement; readonly calls: HTMLElement; readonly portrait: HTMLElement; private pips: HTMLElement;
+  private ammo: HTMLElement; private lastAmmo = -1;
   private shown = 0; private trailV = 1; private last = 1; private hold = 0; private lastFrost = -1; private lastRage = -1; private comboOff = 0; private lastSnow = -1;
   readonly i: 0 | 1; private def: FighterDef;
   constructor(i: 0 | 1, def: FighterDef, s: SideInfo, rounds: number) {
     this.i = i; this.def = def;
     this.fill = h('i', { class: 'hp-fill' }); this.trail = h('i', { class: 'hp-trail' }); this.snow = h('i', { class: 'hp-snow' }); this.kg = span('hp-kg');
     this.frost = Array.from({ length: 6 }, () => h('b')); this.frostBox = div('frost', ...this.frost.map((b) => h('i', null, b)), span('frost-melt', t(W.meltdown)));
+    // the next thing to throw: fills up like a clock, jumps when it is ready
+    this.ammo = h('em', { class: 'ammo is-ready' }); this.frostBox.append(this.ammo);
     this.rage = h('i'); this.lvl = span('rage-lvl', '0'); this.rageBox = div('rage', div('rage-bar', this.rage), this.lvl, span('rage-tag', t(W.rage)));
     this.portrait = div('portrait'); this.pips = div('pips', ...Array.from({ length: rounds > 1 ? rounds : 0 }, (_, k) => h('i', { class: k < (s.wins ?? 0) ? 'on' : '' })));
     this.hits = span('combo-n'); this.dmg = span('combo-d'); this.rank = span('combo-r'); this.combo = div('combo', div('combo-h', this.hits, span('combo-w', t(W.hits))), this.dmg, this.rank); this.calls = div('calls');
@@ -43,6 +46,8 @@ class Side {
     this.trail.style.transform = `scaleX(${Math.min(1, this.trailV).toFixed(4)})`;
     let on = 0; for (const p of w.piles) if (p.owner === this.i) on += p.amt; const sn = Math.min(1, v + on / max);
     if (Math.abs(sn - this.lastSnow) > 0.002) { this.lastSnow = sn; this.snow.style.transform = `scaleX(${sn.toFixed(4)})`; }
+    const am = f.reload > 0 ? Math.min(0.99, 1 - f.reload / f.reloadOf) : 1;
+    if (Math.abs(am - this.lastAmmo) > 0.02 || (am === 1 && this.lastAmmo < 1)) { this.lastAmmo = am; this.ammo.style.setProperty('--a', `${Math.round(am * 360)}deg`); this.ammo.classList.toggle('is-ready', am === 1); }
     const fr = f.burnout > 0 ? -f.frost : f.frost;
     if (Math.abs(fr - this.lastFrost) > 12 || (fr >= FROST_MAX && this.lastFrost < FROST_MAX)) {
       this.lastFrost = fr; this.frostBox.classList.toggle('is-melt', f.burnout > 0);
@@ -63,6 +68,8 @@ class Side {
     let r = ''; for (const [k, x] of RANKS) if (n >= k) r = t(x); this.rank.textContent = r;
     this.combo.className = 'combo'; void this.combo.offsetWidth; this.combo.className = `combo on${n >= 11 ? ' hot' : ''}`;
   }
+  /** pressed although there is nothing to throw */
+  empty(): void { this.ammo.classList.remove('is-empty'); void this.ammo.offsetWidth; this.ammo.classList.add('is-empty'); }
   call(text: string, cls: string): void {
     const e = div(`call ${cls}`, span('', text)); this.calls.append(e); while (this.calls.children.length > 3) this.calls.firstChild!.remove(); setTimeout(() => e.remove(), 1150);
   }
@@ -103,6 +110,7 @@ export class Hud {
       case 'pickup': if (!e.own) S[e.who].call(t(W.stolen), 'c-steal'); break;
       case 'state':
         if (e.s === 'reversal') S[e.who].call(t(W.reversal), 'c-rev'); else if (e.s === 'throwtech') { S[0].call(t(W.tech), 'c-tech'); } else if (e.s === 'burnout') S[e.who].call(t(W.meltdown), 'c-melt');
+        else if (e.s === 'empty') S[e.who].empty();
         else if (e.s === 'guardbreak') o(e.who).call(t(W.crack), 'c-punish'); else if (e.s === 'revive') S[e.who].call(t(W.revive), 'c-perfect'); break;
       case 'combo': if (e.hits >= 11) audio.announce('combo_insane'); else if (e.hits >= 8) audio.announce('combo_great'); else if (e.hits >= 6) audio.announce('combo_good'); break;
       default: break;

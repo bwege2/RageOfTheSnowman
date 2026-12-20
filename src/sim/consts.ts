@@ -75,5 +75,8 @@ export const SNOW = {
   minPile: 260, steal: 0.5, life: 720, fly: 26, reach: 0.5, max: 9, over: 1.1,
   ballCost: [100, 180, 280],
 };
+/** pause after everything that hits across the arena (snowballs, lasers, elves, the boxing glove ...), counted from the end of the move. All ranged specials of a
+ *  fighter share it, Overdrive ignores it. Without it, throwing for ever wins every fight: tools/spam.ts */
+export const RELOAD = 110;
 /** light fighters are quicker, full ones hit a bit harder */
 export const MASS = { speedLow: 1.12, speedHigh: 0.98, dmgHigh: 1.04, dmgLow: 1.0 };

@@ -1,9 +1,9 @@
 // Computer opponent. It only presses buttons, sees the fight with a human reaction delay and makes human mistakes.
 // The same player is used by the balancing tools, so it has to know how to use every part.
-import { FROST, PARRY, RAGE_MAX } from '../sim/consts.ts';
+import { FROST, PARRY, PREJUMP, RAGE_MAX } from '../sim/consts.ts';
 import { backBit, fwdBit, inNeutral } from '../sim/step.ts';
 import { IN } from '../sim/types.ts';
-import type { Fighter, FighterDef, Move, Slot, StateId, World } from '../sim/types.ts';
+import type { Fighter, FighterDef, Move, Projectile, Slot, StateId, World } from '../sim/types.ts';
 import { knack } from './combolab.ts';
 
 export interface Style {
@@ -21,7 +21,7 @@ export const STYLES: Record<string, Style> = {
 };
 
 type Act = Slot | 'jc' | 'rush' | 'dash' | 'wait';
-interface Seen { state: StateId; slot: Slot | null; mt: number; x: number; y: number; vy: number; proj: number }
+interface Seen { state: StateId; slot: Slot | null; mt: number; x: number; y: number; vy: number }
 const lerp = (a: number, b: number, t: number) => a + (b - a) * Math.min(1, Math.max(0, t));
 const BITS: Partial<Record<Slot, number>> = {
   stL: IN.LA, crL: IN.LA | IN.D, stH: IN.RA, crH: IN.RA | IN.D, stB: IN.BA, crB: IN.BA | IN.D, spN: IN.SP, spD: IN.SP | IN.D, 'spN+': IN.SP | IN.PA, 'spD+': IN.SP | IN.PA | IN.D,
@@ -39,7 +39,13 @@ export class Cpu {
   private aaT = 0; private techT = -1; private seenHit = 0;
   private lastBlock = 0;
   private route: Act[] = [];
+  /** what to do about the projectile that is coming, decided once for each of them */
+  private ball = { uid: -1, plan: 'block' as 'jump' | 'parry' | 'block' | 'sleep' };
   private dist = 1;
+  /** the attack the other one keeps repeating, how often, and when to parry the current one (-1 = not) */
+  private habit = { slot: '' as Slot | '', n: 0, at: -1, mt: 99 };
+  /** was the current attack of the other one seen in time? One answer for the whole attack, however many hits it has */
+  private read: boolean | null = null;
   readonly id: 0 | 1;
   level: number;
   style: Style;
@@ -51,8 +57,7 @@ export class Cpu {
 
   next(w: World): number {
     const me = w.f[this.id], op = w.f[(1 - this.id) as 0 | 1], d = w.defs[this.id], od = w.defs[(1 - this.id) as 0 | 1];
-    let pj = 9; for (const p of w.proj) if (p.owner !== this.id && !p.dead) { const dx = (me.x - p.x) * Math.sign(p.vx || (me.x - p.x)); if (dx > -0.3) pj = Math.min(pj, Math.abs(me.x - p.x)); }
-    this.hist.unshift({ state: op.state, slot: op.slot, mt: op.mt, x: op.x, y: op.y, vy: op.vy, proj: pj });
+    this.hist.unshift({ state: op.state, slot: op.slot, mt: op.mt, x: op.x, y: op.y, vy: op.vy });
     if (this.hist.length > 45) this.hist.pop();
     if (w.phase !== 'fight' || w.cine) return 0;
     const react = Math.round(lerp(27, 12, this.level)), s = this.hist[Math.min(react, this.hist.length - 1)];
@@ -60,6 +65,7 @@ export class Cpu {
 
     this.dist = dist;
 
+    this.watch(me, op, od, react);
     // --- being hit, thrown, knocked down
     if (me.state === 'thrown') {
       if (me.t <= 1) this.techT = this.chance(lerp(0.04, 0.62, this.level)) ? 3 + Math.floor(this.r() * 6) : -1;
@@ -79,6 +85,7 @@ export class Cpu {
       if (me.t === 2 && op.state === 'attack' && me.frost > 3000 && this.chance(lerp(0, 0.06, this.level))) return IN.IM | away;
       return this.guard(me, op, od, s, away);
     }
+    if (this.habit.at >= 0 && op.state === 'attack' && op.mt >= this.habit.at && inNeutral(me) && dist < (od.moves[op.slot!]?.reach ?? 0) + 0.5) { this.habit.at = -1; this.read = true; this.queue.length = 0; return this.go(IN.PA, PARRY.min); }
     // --- scripted inputs
     if (this.hold > 0) { this.hold--; return this.holdBits; }
     if (me.state === 'attack' || this.queue.length) { const b = this.combo(w, me, op, d, F); if (b >= 0) return b; }
@@ -98,18 +105,15 @@ export class Cpu {
       if (this.chance(0.5 * this.level)) return dist < 1.3 && this.chance(0.5) ? IN.TH : me.frost > 1000 ? IN.IM : IN.U | away;
       this.guardT = 14;
     }
-    if (s.proj < 2.6 && pj < 2.4) {
-      const c = this.r();
-      if (c < 0.10 + this.style.jump * 0.2) return this.go(IN.U | F, 4);
-      if (c < 0.25 && this.level > 0.4 && me.frost > 1500) return this.go(IN.PA, 16);
-      this.guardT = Math.max(this.guardT, 16);
-    }
+    const fly = this.incoming(w, me, d, react, F, away); if (fly >= 0) return fly;
     // whiff punish / block punish: opponent is stuck in recovery
-    const left = this.recovery(op, od);
+    let left = this.recovery(op, od);
+    // he will do it again anyway: the time until it can hit (or until the armour starts) belongs to us as well
+    if (left > 0 && this.habit.n >= 3 && op.state === 'attack' && op.slot?.replace('+', '') === this.habit.slot) { const m = od.moves[op.slot!]!; left += Math.max(0, Math.min(m.first, m.armor?.[0] ?? 99, m.inv?.[0]?.[0] ?? 99) - 2); }
     if (left > 3 && s.state === 'attack' && this.chance(lerp(0.15, 0.95, this.level))) {
       const p = this.punish(d, me, dist, left); if (p) return this.start(me, d, p);
     }
-    if ((op.state === 'crumple' || op.state === 'dizzy' || op.state === 'wallsplat' || op.perfect) && s.state === op.state) {
+    if ((op.state === 'crumple' || op.state === 'dizzy' || op.state === 'wallsplat' || (op.perfect && !(op.state === 'attack' && op.mt <= (od.moves[op.slot!]?.last ?? 0)))) && s.state === op.state) {
       if (dist > 1.15) return dist > 2 ? this.dash(F) : F;
       return this.start(me, d, this.bestRoute(d, me, op));
     }
@@ -118,7 +122,7 @@ export class Cpu {
       const stance = (['spF', 'spN', 'spD'] as Slot[]).find((k) => d.moves[k]?.counter), m = od.moves[op.slot!];
       if (stance && m && m.last - op.mt > d.moves[stance]!.counter!.from + 1 && m.hits.length && this.chance(0.75 * this.level)) return this.start(me, d, [stance]);
     }
-    if (this.threat(op, od, s, dist) && this.guardT <= 0) this.guardT = this.chance(lerp(0.2, 0.93, this.level)) ? 8 : -6;
+    if (this.threat(op, od, s, dist) && this.guardT <= 0) { const ok = this.read ?? this.chance(lerp(0.2, 0.93, this.level)); if (op.state === 'attack') this.read = ok; this.guardT = ok ? 8 : -6; }
     if (this.guardT < 0) this.guardT++;
     if (this.guardT > 0) { this.guardT--; return this.guard(me, op, od, s, away); }
 
@@ -127,6 +131,50 @@ export class Cpu {
     // --- own plans
     if (--this.think > 0) return this.holdBits;
     return this.plan(w, me, op, d, od, dist, F, B, s);
+  }
+
+  /** Nobody falls for the same trick for ever: an attack that comes again and again gets parried. */
+  private watch(me: Fighter, op: Fighter, od: FighterDef, react: number): void {
+    const h = this.habit, m = op.state === 'attack' && op.slot ? od.moves[op.slot] : undefined;
+    if (!m) { h.mt = 99; h.at = -1; this.read = null; return; }
+    const fresh = op.mt < h.mt && op.mt < 6; h.mt = op.mt; if (!fresh) return; // held attacks jump back, that is not a new one
+    this.read = null;
+    const slot = op.slot!.replace('+', '') as Slot;
+    if (slot === h.slot) h.n = Math.min(7, h.n + 1); else if ((h.n -= 2) <= 0) { h.slot = slot; h.n = 1; }
+    h.at = -1;
+    if (slot !== h.slot || h.n < 3) return;
+    const used = Math.min(1, (h.n - 2) / 3), shot = m.proj?.[0]?.[1], beam = !!shot && shot !== 'random' && shot.kind === 'beam';
+    if (this.chance(lerp(0.1, 0.9, this.level) * used)) this.read = true;
+    if ((!m.hits.length && !beam) || me.frost < 1200 || me.burnout > 0) return;
+    // attacks faster than the own eyes are only guessed, but somebody who does nothing else has a rhythm
+    const p = lerp(0.04, 0.8, this.level) * used * (m.first > react ? 1 : lerp(0.5, 0.9, (h.n - 3) / 4));
+    if (this.chance(p)) h.at = Math.max(1, m.first - (this.chance(this.level * 0.6) ? 2 : 6));
+  }
+
+  /** Something flies this way: jump over it, parry it or block at the last moment, and use the time until then to walk in.
+   *  Whoever only hides behind his guard loses against a player who only throws. */
+  private incoming(w: World, me: Fighter, d: FighterDef, react: number, F: number, away: number): number {
+    const op = w.f[(1 - this.id) as 0 | 1], dist = Math.abs(op.x - me.x), glued = d.traits.includes('glued'), lv = this.level;
+    let p: Projectile | null = null, dx = 9, left = 999;
+    for (const q of w.proj) {
+      if (q.owner === this.id || q.dead || q.def.kind === 'beam' || q.def.kind === 'static' || q.t < react * 0.6) continue;
+      const x = (me.x - q.x) * Math.sign(q.vx || (me.x - q.x)), n = (x - q.def.w * q.scale - 0.33) / Math.max(0.02, Math.abs(q.vx)); if (x > -0.2 && n < left) { p = q; dx = x; left = n; }
+    }
+    if (!p) return -1;
+    if (p.uid !== this.ball.uid) {
+      const c = this.r(), air = glued || p.def.kind === 'arc' ? 0 : lerp(0.12, 0.4, lv) + this.style.jump * 0.25, par = me.frost > 1500 && me.burnout === 0 ? (glued ? lerp(0.3, 0.8, lv) : lerp(0, 0.35, lv)) + this.style.parry * 0.15 : 0;
+      this.ball = { uid: p.uid, plan: this.chance(lerp(0.4, 0.04, lv)) ? 'sleep' : c < air ? 'jump' : c < air + par ? 'parry' : 'block' };
+    }
+    const v = Math.abs(p.vx), up = d.jumpV * d.mods.jump / d.jumpG, meet = v + d.jumpX * 0.95, walk = dist > 1.5 && !glued;
+    if (this.ball.plan === 'jump') {
+      if (dx < v * PREJUMP + meet * up * 0.5) this.ball.plan = 'block';
+      else if (dx < v * PREJUMP + meet * up * 1.05) { this.ball.plan = 'sleep'; return this.go(IN.U | F, 4); }
+    }
+    if (this.ball.plan === 'sleep') return -1;
+    if (this.ball.plan === 'parry' && left < (this.chance(lv * 0.5) ? 2.5 : 5)) { this.ball.plan = 'sleep'; return this.go(IN.PA, PARRY.min); }
+    if (left < 8) { this.guardT = Math.max(this.guardT, 10); return away; }
+    // no time left for an own shot
+    return walk ? F : glued && left < 48 ? IN.D : -1;
   }
 
   // ------------------------------------------------------------------------------------------------ plans
@@ -175,7 +223,9 @@ export class Cpu {
       return move(glued ? IN.D : c < 0.9 ? B : B | IN.D, 6 + pace * 0.6);
     }
     // far
-    const z = st.zoning * (dist > 2.2 ? 1 : 0.4);
+    const z = me.reload > 0 ? 0 : (glued ? 1.2 : st.zoning) * (dist > 2.2 ? 1 : 0.4);
+    // the other one has nothing to throw right now: go
+    if (op.reload > 25 && !glued && dist > 1.6 && this.chance(lerp(0.25, 0.85, lv) * (1.1 - st.zoning * 0.6))) return this.chance(0.45) && dist > 2 ? this.dash(F) : move(F, 8);
     if (c < z * 0.6 && hurt > 0.12) return this.start(me, d, this.zone(d, me, dist));
     if (c < 0.02 + st.taunt * 0.4 && dist > 3.6) return this.start(me, d, ['taunt']);
     if (glued) return move(c < 0.5 ? IN.D : 0, 8 + pace);
@@ -192,7 +242,7 @@ export class Cpu {
     const rich = me.frost > 3200 && this.chance(this.level * 0.6);
     // what really connects with these parts; the less experienced the more guessing
     let l = this.chance(1.25 * (1 - this.level)) ? (['spF', 'spN', 'spD'] as Slot[]).map((s): [Slot, number] => [s, 1]) : juggle ? knack(d).air : this.dist > 1.25 ? knack(d).tip : knack(d).close;
-    l = l.filter(([s]) => d.moves[s]); if (!l.length) return 'wait';
+    l = l.filter(([s]) => d.moves[s] && !(d.moves[s]!.reload && me.reload > 0)); if (!l.length) return 'wait';
     const top = Math.max(...l.map((x) => x[1])), w = l.map((x) => (x[1] / top) ** 4); let c = this.r() * w.reduce((a, b) => a + b, 0), i = 0;
     while (i < l.length - 1 && (c -= w[i]) > 0) i++;
     const s = l[i][0]; return rich && d.moves[`${s}+` as Slot] ? (`${s}+` as Slot) : s;
@@ -238,7 +288,7 @@ export class Cpu {
     void me; return [o[Math.floor(this.r() * o.length)] ?? 'spB'];
   }
   private punish(d: FighterDef, me: Fighter, dist: number, left: number): Act[] | null {
-    const can = (s: Slot, pad = 0) => { const m = d.moves[s]; return m && m.hits.length && m.first + pad <= left && dist < m.reach + 0.2; };
+    const can = (s: Slot, pad = 0) => { const m = d.moves[s]; return m && !(m.reload && me.reload > 0) && m.hits.length && m.first + pad <= left && dist < m.reach + 0.2; };
     const e = this.ender(d, me), lv = this.level;
     if (me.rage >= RAGE_MAX && lv > 0.3 && can('rage3', 2) && this.chance(0.6)) return ['rage3'];
     if (can('stH', 2) && can('stB') && lv > 0.45) return this.bestRoute(d, me, me);
@@ -281,6 +331,7 @@ export class Cpu {
       if (risky && this.chance(lerp(0.2, 0.95, this.level))) { this.queue.length = 0; return 0; }
     }
     if (me.state === 'attack' && me.contact === 0 && me.mt > (d.moves[me.slot!]?.last ?? 0) + 2) { this.queue.length = 0; return 0; }
+    if (me.reload > 0 && !a.endsWith('+') && d.moves[a as Slot]?.reload && !(me.state === 'attack' && me.slot === a)) { this.queue.shift(); return 0; }
     const started = me.state === 'attack' ? me.mt <= 2 && me.slot?.replace('+', '') === a.replace('+', '') : (a === 'jc' && me.state === 'air') || (a === 'rush' && me.state === 'rush') || (a === 'dash' && me.state === 'dashF');
     if (started) {
       this.queue.shift(); this.qT = 0; return 0;

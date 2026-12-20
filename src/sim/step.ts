@@ -146,6 +146,7 @@ export function beginMove(w: World, f: Fighter, slot: Slot, o: { od?: boolean; f
   f.state = 'attack'; f.t = 0; f.dur = mv.total; f.slot = slot; f.mt = 1; f.done = 0; f.contact = 0; f.contactAt = 0; f.charge = 0; f.loops = 0;
   f.overdrive = !!o.od; f.armor = mv.armor ? mv.armor[2] + (d.mods.impactFree > 1 && slot === 'impact' ? 1 : 0) : 0;
   f.crouch = mv.stance === 'crouch';
+  if (mv.reload) f.reload = f.reloadOf = mv.reload;
   if (grounded(f) && mv.stance !== 'air') { const op = other(w, f); if (op.x !== f.x) f.facing = op.x > f.x ? 1 : -1; f.vx = 0; }
   if (mv.flash) { w.freeze = mv.flash; w.freezeBy = f.id; f.stats.supers++; emit(w, { e: 'flash', who: f.id, level: slot === 'rage3' ? 3 : 1, move: mv.id }); }
   if (slot === 'impact') f.stats.impacts++;
@@ -171,6 +172,8 @@ function startSpecial(w: World, f: Fighter): boolean {
   const od = held(f, IN.PA) || f.age[I.PA] <= 2;
   const plus = `${s}+` as Slot;
   if (od && d.moves[plus] && f.burnout === 0 && f.frost > 0) { if (beginMove(w, f, plus, { od: true })) { use(f, I.SP); use(f, I.PA); return true; } }
+  // nothing left to throw: the next snowball has to be made first
+  if (f.reload > 0 && d.moves[s]?.reload) { if (f.age[I.SP] === 0) emit(w, { e: 'state', who: f.id, s: 'empty', x: f.x, y: f.y + 1 }); return false; }
   if (beginMove(w, f, s)) { use(f, I.SP); return true; }
   return false;
 }
@@ -303,8 +306,7 @@ function moveFrame(w: World, f: Fighter, mv: Move) {
   if (mv.cues) for (const c of mv.cues) if (c.f === m) emit(w, { e: 'cue', who: f.id, cue: c, x: f.x + (c.x ?? 0) * f.facing, y: f.y + (c.y ?? 1), dir: f.facing });
   if (mv.proj) for (const [at, def] of mv.proj) if (at === m) {
     const pd = def === 'random' ? randomGift(w, f) : def;
-    const n = pd.id.startsWith('snowball') ? 1 + d.mods.snowballs : 1;
-    for (let i = 0; i < n; i++) spawnProj(w, f, pd, i);
+    spawnProj(w, f, pd);
   }
   if (mv.script === 'lift' && m === 1) f.throwInv = 8;
 }
@@ -980,6 +982,7 @@ function gauges(w: World, f: Fighter) {
   else if (f.state !== 'parry' && f.state !== 'rush') f.frost = Math.min(FROST_MAX, f.frost + FROST.regen * d.mods.frostRegen * (f.state === 'walkF' ? 1.5 : 1) * (f.hp < d.maxHp * RAGE_AT ? 1.25 : 1) * (w.opts.training ? 8 : 1));
   const dot = (f.burn > 0 ? 1.6 : 0) + (f.poison > 0 ? 1.1 : 0);
   if (f.burn > 0) f.burn--; if (f.poison > 0) f.poison--; if (f.slow > 0) f.slow--; if (f.noseless > 0) f.noseless--; if (f.shockT > 0) f.shockT--;
+  if (f.reload > 0 && !(f.state === 'attack' && moveOf(w, f)?.reload)) f.reload--;
   if (dot && f.hp > 1) f.hp = Math.max(1, f.hp - dot);
   if (d.mods.regen && f.hp > 0) heal(w, f, d.mods.regen / 60);
   if (w.opts.heat && f.hp > 1) f.hp = Math.max(1, f.hp - w.opts.heat / 60);

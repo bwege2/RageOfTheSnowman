@@ -21,7 +21,7 @@ const STATE_FX: Partial<Record<string, { vfx?: VfxKind; sfx?: SfxName; scale?: n
   down: { vfx: 'snow_land', sfx: 'knockdown', scale: 1.3 }, bounce: { vfx: 'ground_bounce', sfx: 'ground_bounce' }, wall: { vfx: 'wall_splat', sfx: 'wall_splat' },
   throwtech: { vfx: 'throw_tech', sfx: 'throw_tech' }, grab: { sfx: 'throw_grab' }, slam: { vfx: 'ground_bounce', sfx: 'throw_slam', scale: 1.2 }, burnout: { vfx: 'burnout', sfx: 'burnout' },
   burnoutEnd: { vfx: 'heal', sfx: 'burnout_end' }, rage: { vfx: 'rage_on', sfx: 'rage_on' }, dizzy: { sfx: 'guard_break' }, crumple: { sfx: 'punish' }, revive: { vfx: 'heal', sfx: 'rage_on', scale: 2 },
-  reversal: { vfx: 'guard_break', sfx: 'impact_charge' }, guardbreak: { vfx: 'guard_break', sfx: 'guard_break' },
+  reversal: { vfx: 'guard_break', sfx: 'impact_charge' }, empty: { sfx: 'ui_deny' }, guardbreak: { vfx: 'guard_break', sfx: 'guard_break' },
 };
 
 interface PileView { mesh: THREE.Mesh; x: number; fromX: number; fromY: number; r: number; fly: THREE.Mesh }

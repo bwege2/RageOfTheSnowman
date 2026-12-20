@@ -42,7 +42,7 @@ melt, you take your coal to **Knecht Ruprecht's Tools for Destruction**, buy som
   style Frost gauge, juggles, wall splats, three levels of Rage
 - 10 weapons for two arms, 5 heads, 6 lower bodies, 6 backpacks: every combination has its own moves
 - Snow is life: every hit knocks snow off you. It lies on the floor, and whoever dashes through it first gets it
-- Roguelite arena: 10 opponents with bad habits, 6 bosses, 29 presents, and the sun
+- Roguelite arena: 10 opponents with bad habits, 6 bosses, 28 presents, and the sun
 - A tutorial with an unpaid intern, and a **combo school** that finds combos for exactly the parts you are wearing
 - Two players on one keyboard, gamepads, and **online duels** with rollback netcode: no server, no account, send a friend
   four letters
@@ -86,7 +86,7 @@ etwas noch Schlimmeres und versuchst es noch mal.
   Jonglieren, Wandtreffer, drei Stufen Wut
 - 10 Waffen für zwei Arme, 5 Köpfe, 6 Unterteile, 6 Rucksäcke, jede Kombination mit eigenen Angriffen
 - Schnee ist Leben: Jeder Treffer schlägt Schnee von dir ab. Er bleibt liegen, und wer zuerst hindurchrutscht, hat ihn
-- Roguelite-Arena: 10 Gegner mit schlechten Angewohnheiten, 6 Bosse, 29 Geschenke und die Sonne
+- Roguelite-Arena: 10 Gegner mit schlechten Angewohnheiten, 6 Bosse, 28 Geschenke und die Sonne
 - Ein Tutorial mit einem unbezahlten Praktikanten und eine **Combo-Schule**, die Combos für genau deine Teile findet
 - Zu zweit an einer Tastatur, mit Gamepads oder **online**: ohne Server, ohne Konto, schick einfach vier Buchstaben
 
