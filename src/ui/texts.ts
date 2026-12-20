@@ -56,4 +56,26 @@ export const OBITS: T[] = [
   tr('%s was just doing their job. Badly paid, too.', '%s hat nur seinen Job gemacht. Schlecht bezahlt, übrigens.'),
   tr('The doctors did everything they could. They are dentists.', 'Die Ärzte taten, was sie konnten. Es waren Zahnärzte.'),
 ];
+/** written on the press photo of the knock-out: you won / you lost */
+export const PHOTOS: [T[], T[]] = [[
+  tr('Exhibit A', 'Beweisstück A'),
+  tr('For the family album', 'Fürs Familienalbum'),
+  tr('Suitable as a Christmas card', 'Taugt als Weihnachtskarte'),
+  tr('Nobody was hurt. (That is a lie.)', 'Niemand wurde verletzt. (Gelogen.)'),
+  tr('For the insurance', 'Für die Versicherung'),
+  tr('Shortly before the lawyers came', 'Kurz bevor die Anwälte kamen'),
+  tr('Art. Please do not touch.', 'Kunst. Bitte nicht berühren.'),
+  tr('Employee of the month', 'Mitarbeiter des Monats'),
+  tr('Team building day, 2 p.m.', 'Betriebsausflug, 14 Uhr'),
+  tr('Both agreed to this. One of them in writing.', 'Beide waren einverstanden. Einer schriftlich.'),
+], [
+  tr('Your best side', 'Deine Schokoladenseite'),
+  tr('Flying lesson, part one', 'Flugstunde, Teil eins'),
+  tr('This is the flattering one', 'Das hier ist noch das vorteilhafte'),
+  tr('New profile picture', 'Neues Profilbild'),
+  tr('Three days before retirement', 'Drei Tage vor der Rente'),
+  tr('Passport photo: rejected', 'Passfoto: abgelehnt'),
+  tr('The moment the carrot let go', 'Der Moment, in dem die Möhre losließ'),
+  tr('Group photo with gravity', 'Gruppenfoto mit Schwerkraft'),
+]];
 export const obit = (name: string): string => t(pickOne(OBITS)).replace('%s', name);

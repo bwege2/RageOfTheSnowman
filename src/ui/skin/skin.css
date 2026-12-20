@@ -277,12 +277,21 @@
 .result.won { background:var(--dots-w) 0 0/calc(var(--u)*1.6) calc(var(--u)*1.6), linear-gradient(#143a7a,#071028); }
 .grave h1 { font-size:calc(var(--u)*10.5); animation:rs-slam .45s cubic-bezier(.2,1.5,.35,1) backwards; } .result.won .grave h1 { color:var(--yel); } .result.won .grave h1::before { background:var(--deep); }
 .result .stats { width:58%; background:repeating-linear-gradient(transparent 0 calc(var(--u)*3.85),rgba(21,22,28,.07) calc(var(--u)*3.85) calc(var(--u)*4)), var(--paper); color:var(--ink); border:0; transform:rotate(-1.2deg); box-shadow:calc(var(--u)*1.2) calc(var(--u)*1.5) 0 rgba(0,0,0,.55); padding:calc(var(--u)*2.2) calc(var(--u)*4) calc(var(--u)*2.4); font-weight:800; }
-.result .stats::before { content:"R.I.P."; left:auto; right:calc(var(--u)*3); top:calc(var(--u)*-3); width:auto; height:auto; background:none; clip-path:none; font-family:var(--head); font-weight:400; font-size:calc(var(--u)*5); line-height:1; padding:.12em .4em .02em; color:var(--flyer); border:calc(var(--u)*.5) solid var(--flyer); transform:rotate(9deg); opacity:.9; }
+.result .stats::before { content:"R.I.P."; left:auto; left:calc(var(--u)*3); right:auto; top:calc(var(--u)*-4.6); width:auto; height:auto; background:none; clip-path:none; font-family:var(--head); font-weight:400; font-size:calc(var(--u)*5); line-height:1; padding:.12em .4em .02em; color:var(--flyer); border:calc(var(--u)*.5) solid var(--flyer); transform:rotate(-7deg); opacity:.9; }
 .result.won .stats::before { content:"TOP!"; color:#16913a; border-color:#16913a; }
 .result .stats::after { content:""; position:absolute; left:0; right:0; top:100%; height:calc(var(--u)*1.1); background:conic-gradient(from -45deg at 50% 100%,transparent 90deg,var(--paper) 0) 0 0/calc(var(--u)*2.2) 100%; transform:scaleY(-1); }
 .stat { border-bottom:calc(var(--u)*.2) dashed rgba(21,22,28,.4); } .result .perks { margin-top:calc(var(--u)*.8); }
 .total { background:var(--ink); color:#fff; margin:calc(var(--u)*1.2) calc(var(--u)*-1.6) 0; padding:calc(var(--u)*.6) calc(var(--u)*1.8) calc(var(--u)*.3); transform:skewX(-6deg); box-shadow:calc(var(--u)*.6) calc(var(--u)*.7) 0 var(--flyer); }
 .count { letter-spacing:.02em; } .score { color:#fff; -webkit-text-stroke:calc(var(--u)*1.4) var(--ink); paint-order:stroke fill; }
+
+/* the press photo of the knock-out */
+.polaroid { position:relative; flex:none; background:#fbfaf2; padding:calc(var(--u)*1) calc(var(--u)*1) calc(var(--u)*.5); transform:rotate(-4deg); box-shadow:calc(var(--u)*.7) calc(var(--u)*.9) 0 rgba(0,0,0,.5), 0 0 0 calc(var(--u)*.25) var(--ink); animation:rs-slam .4s .5s cubic-bezier(.2,1.5,.35,1) backwards; }
+.polaroid canvas { display:block; width:calc(var(--u)*28); height:auto; }
+.polaroid span { display:block; max-width:calc(var(--u)*28); margin-top:calc(var(--u)*.5); text-align:center; color:#1b2a5e; font-weight:800; font-style:italic; font-size:calc(var(--u)*2.3); line-height:1.1; }
+.polaroid::before { content:""; position:absolute; z-index:1; left:50%; top:calc(var(--u)*-1.5); width:calc(var(--u)*9); height:calc(var(--u)*2.8); margin-left:calc(var(--u)*-4.5); background:rgba(255,246,206,.8); box-shadow:0 calc(var(--u)*.2) 0 rgba(0,0,0,.25); transform:rotate(3deg); }
+.perk-foot .polaroid { z-index:3; margin:calc(var(--u)*-10) 0 calc(var(--u)*-2); } .perk-foot .polaroid canvas, .perk-foot .polaroid span { width:calc(var(--u)*29); max-width:calc(var(--u)*29); }
+.result .paper { position:relative; width:100%; display:flex; justify-content:center; } .paper .polaroid { position:absolute; z-index:2; right:calc(var(--u)*-7); top:calc(var(--u)*-3); transform:rotate(6deg); } .paper .polaroid canvas, .paper .polaroid span { width:calc(var(--u)*37); max-width:calc(var(--u)*37); } .paper .polaroid span { font-size:calc(var(--u)*2.8); }
+.hud { transition:opacity .25s; } .hud.done { opacity:0; }
 
 /* ------------------------------------------------------------------------------------------ shop: the flyer */
 .flyer { background:var(--dots) 0 0/calc(var(--u)*1.1) calc(var(--u)*1.1), var(--yel); border:calc(var(--u)*.5) solid var(--ink); box-shadow:calc(var(--u)*-1.2) calc(var(--u)*1.4) 0 rgba(0,0,0,.6); transform:rotate(.6deg); }

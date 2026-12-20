@@ -42,13 +42,15 @@ export class FightMode implements Mode {
   /** seconds since the start of the entrance */
   private it = 0; private stepNo = 0; private time = 0; private ended = false; private koT = 0; private said = false; private skipAt = 0;
   started = false; paused = false;
+  /** somebody always takes a picture of the knock-out */
+  photo: HTMLCanvasElement | null = null; private photoIn = 0; private ready = false; private beep = 0;
   constructor(o: FightSetup) { this.o = o; }
   static async create(o: FightSetup): Promise<FightMode> {
     const m = new FightMode(o); app.setMode(null); m.scene = new FightScene(app.pipeline);
     const s = m.scene; s.flashes = save.settings.flashes ? 1 : 0; s.camera.shakeAmount = save.settings.shake; s.camera.resize(app.aspect);
     await s.load(o.defs, { stage: o.stage, heat: o.heat, voices: o.voices });
     m.w = createWorld(o.defs, { time: 99, intro: 1e9, ...o.opts }, o.seed ?? (Math.random() * 1e9) | 0, o.start ?? []);
-    m.run = new FightRunner(m.w, s, o.sources(m.w)); m.run.onEvent = (e, w) => m.event(e, w); m.run.onTick = (w) => { input.endTick(); o.onTick?.(w, m); };
+    m.run = new FightRunner(m.w, s, o.sources(m.w)); m.run.onEvent = (e, w) => m.event(e, w); m.run.onTick = (w) => { input.endTick(); m.aim(w); o.onTick?.(w, m); };
     m.hud = new Hud(s, o.defs, o.info, { rounds: o.rounds, boss: o.boss, time: o.time, tag: o.tag }); m.el.append(m.hud.el);
     o.prepare?.(m);
     await m.portraits();
@@ -78,7 +80,21 @@ export class FightMode implements Mode {
     if (app.busy && !this.time) { this.scene.update(this.w, 1 / 60, dt, 0.1); this.scene.render(0.1); return; }
     this.time += dt; if (!this.paused) this.entrance(dt);
     this.run.paused = this.paused; this.run.frame(dt); this.hud.update(this.w, this.paused ? 0 : dt);
-    if (!this.paused) this.finale(dt);
+    if (this.ready) this.snap();
+    if (!this.paused) { this.finale(dt); this.alarm(dt); }
+  }
+  /** the best moment: ten ticks after the loser has taken off */
+  private aim(w: World): void { if (this.photoIn > 0 && w.f.every((f) => f.hitstop <= 0) && --this.photoIn === 0) this.ready = true; }
+  private snap(): void {
+    const s = app.pipeline.renderer.domElement, c = document.createElement('canvas'); c.width = 464; c.height = 290;
+    const H = Math.min(s.height, (s.width * 0.94) / 1.6), W = H * 1.6; c.getContext('2d')!.drawImage(s, (s.width - W) / 2, (s.height - H) * 0.6, W, H, 0, 0, 464, 290);
+    this.photo = c; this.ready = false; audio.sfx('camera_shutter'); this.scene.flash(0.45);
+  }
+  /** a quiet warning for the human who is nearly a puddle */
+  private alarm(dt: number): void {
+    const w = this.w; if (!this.started || w.phase !== 'fight' || w.opts.training) return;
+    if (!(this.o.humans ?? [0]).some((i) => w.f[i].hp > 0 && w.f[i].hp < this.o.defs[i].maxHp * 0.13)) { this.beep = 0; return; }
+    if ((this.beep -= dt) <= 0) { this.beep = 1.3; audio.sfx('low_health', { gain: 0.35 }); }
   }
 
   private entrance(dt: number): void {
@@ -116,9 +132,9 @@ export class FightMode implements Mode {
     const w = this.w; if (w.phase !== 'ko' && w.phase !== 'over') return; this.koT += dt; const o = this.o, win = w.winner === 0 || w.winner === 1 ? w.winner : null, h = this.hud;
     if (win !== null && this.koT > 2.5 && !this.said) {
       this.said = true; const f = w.f[win]; this.scene.camera.look({ x: f.x + f.facing * 0.2, y: this.scene.views[win].body.dims.headY * 0.8, dist: 3.2 * this.scene.views[win].body.dims.headY / 1.5, yaw: f.facing * 18, pitch: -2, roll: 0, fov: 32 }, 4);
-      if (o.foe) { const l = win === 0 ? pickOne(o.foe.lose) : pickOne(o.foe.win); h.say(1, t(l), 4); audio.voice(o.foe.voice, win === 0 ? 'hurt_light' : 'laugh'); }
+      if (o.foe && !this.ended) { const l = win === 0 ? pickOne(o.foe.lose) : pickOne(o.foe.win); h.say(1, t(l), 4); audio.voice(o.foe.voice, win === 0 ? 'hurt_light' : 'laugh'); }
     }
-    if (!this.ended && (this.koT > (o.foe ? 6.4 : 4) || (this.skipAt && this.koT > 2))) { this.ended = true; h.hush(); o.onEnd(w, this); }
+    if (!this.ended && (this.koT > (o.foe ? 6.4 : 4) || (this.skipAt && this.koT > 2))) { this.ended = true; h.hush(); h.el.classList.add('done'); o.onEnd(w, this); }
   }
 
   private event(e: GameEvent, w: World): void {
@@ -131,6 +147,7 @@ export class FightMode implements Mode {
       if (e.by === 'time') { h.announce(t(LINES.time), 'ko', 1800); audio.announce('time_up'); }
       else if (e.who === -1) { h.announce(t(LINES.dko), 'ko', 2200); audio.announce('double_ko'); }
       else { const win = w.f[(1 - e.who) as 0 | 1], flawless = win.stats.taken < 1; h.announce(LINES.ko, 'ko', 2000, flawless ? t(LINES.perfect) : ''); audio.announce('ko'); if (flawless) setTimeout(() => audio.announce('perfect'), 1500); }
+      if (e.by === 'ko' && e.who !== -1) this.photoIn = 10;
       void audio.music(null, 0.5);
     }
   }

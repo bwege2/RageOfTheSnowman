@@ -6,7 +6,7 @@ interface SfxOpts { x?: number; gain?: number; pitch?: number; delay?: number }
 
 export class AudioEngine {
   private ac: AudioContext | null = null;
-  private master!: GainNode; private bSfx!: GainNode; private bMusic!: GainNode; private bVoice!: GainNode; private duckNode!: GainNode; private filter!: BiquadFilterNode;
+  private master!: GainNode; private bSfx!: GainNode; private bMusic!: GainNode; private bVoice!: GainNode; private bCrowd!: GainNode; private duckNode!: GainNode; private filter!: BiquadFilterNode;
   private buffers = new Map<string, AudioBuffer>();
   private waiting = new Map<string, Promise<AudioBuffer | null>>();
   private man: SfxManifest | null = null;
@@ -33,6 +33,8 @@ export class AudioEngine {
       this.duckNode = ac.createGain(); this.duckNode.connect(this.filter);
       this.bMusic = ac.createGain(); this.bMusic.connect(this.duckNode);
       this.bSfx = ac.createGain(); this.bSfx.connect(this.filter);
+      // the audience falls silent together with the music when the announcer speaks
+      this.bCrowd = ac.createGain(); this.bCrowd.connect(this.duckNode);
       this.bVoice = ac.createGain(); this.bVoice.connect(this.master);
       this.applyVolume();
       if (this.wanted) { const n = this.wanted; this.wanted = null; void this.music(n); }
@@ -42,7 +44,7 @@ export class AudioEngine {
   applyVolume(): void {
     if (!this.ac) return;
     const t = this.ac.currentTime, v = this.vol;
-    this.master.gain.setTargetAtTime(this.muted ? 0 : v.master, t, 0.02); this.bMusic.gain.setTargetAtTime(v.music, t, 0.05); this.bSfx.gain.setTargetAtTime(v.sfx, t, 0.02); this.bVoice.gain.setTargetAtTime(v.voice, t, 0.02);
+    this.master.gain.setTargetAtTime(this.muted ? 0 : v.master, t, 0.02); this.bMusic.gain.setTargetAtTime(v.music, t, 0.05); this.bSfx.gain.setTargetAtTime(v.sfx, t, 0.02); this.bCrowd.gain.setTargetAtTime(v.sfx, t, 0.02); this.bVoice.gain.setTargetAtTime(v.voice, t, 0.02);
   }
   async loadManifests(): Promise<void> {
     const get = async <T>(f: string) => { try { const r = await fetch(BASE + f); return r.ok ? ((await r.json()) as T) : null; } catch { return null; } };
@@ -89,10 +91,11 @@ export class AudioEngine {
     let i = Math.floor(Math.random() * files.length); if (i === this.last.get(key)) i = (i + 1) % files.length;
     this.last.set(key, i); return files[i];
   }
+  private bus(name: SfxName): GainNode { return name.startsWith('crowd_') ? this.bCrowd : this.bSfx; }
   sfx(name: SfxName, o: SfxOpts = {}): void {
     const s = this.man?.sfx[name]; if (!s?.files.length || !this.ac) return;
     const r = s.pitch ?? 0.05;
-    this.play(this.variant(s.files, name), this.bSfx, (s.gain ?? 1) * (o.gain ?? 1), (o.pitch ?? 1) * (1 + (Math.random() * 2 - 1) * r), o);
+    this.play(this.variant(s.files, name), this.bus(name), (s.gain ?? 1) * (o.gain ?? 1), (o.pitch ?? 1) * (1 + (Math.random() * 2 - 1) * r), o);
   }
   voice(set: VoiceSet, line: VoiceLine, o: SfxOpts = {}): void {
     const s = this.man?.voices[set]?.[line] ?? this.man?.voices.snowman?.[line]; if (!s?.files.length || !this.ac) return;
@@ -112,7 +115,7 @@ export class AudioEngine {
     if (gain <= 0.001) { if (cur) { cur.gain.gain.setTargetAtTime(0, ac.currentTime, 0.05); cur.src.stop(ac.currentTime + 0.3); this.loops.delete(id); } return; }
     if (cur) { cur.gain.gain.setTargetAtTime(gain * (this.man?.sfx[name]?.gain ?? 1), ac.currentTime, 0.04); cur.src.playbackRate.setTargetAtTime(pitch, ac.currentTime, 0.05); return; }
     const s = this.man?.sfx[name]; if (!s?.files.length) return;
-    const r = this.play(s.files[0], this.bSfx, 0.0001, pitch, {}, true); if (r) { if (s.loopEnd) { r.src.loopStart = s.loopStart ?? 0; r.src.loopEnd = s.loopEnd; } r.gain.gain.setTargetAtTime(gain * (s.gain ?? 1), ac.currentTime, 0.04); this.loops.set(id, r); }
+    const r = this.play(s.files[0], this.bus(name), 0.0001, pitch, {}, true); if (r) { if (s.loopEnd) { r.src.loopStart = s.loopStart ?? 0; r.src.loopEnd = s.loopEnd; } r.gain.gain.setTargetAtTime(gain * (s.gain ?? 1), ac.currentTime, 0.04); this.loops.set(id, r); }
   }
   stopLoops(): void { for (const id of [...this.loops.keys()]) this.loop(id, 'saw_idle', 0); }
 

@@ -111,10 +111,10 @@ export class FighterView {
 
   // ---------------------------------------------------------------------------------------------- clip selection
 
-  private was = { x: 0, y: 0, state: '' as string, slot: null as string | null };
+  private was = { x: 0, y: 0, state: '' as string, slot: null as string | null, mt: 0, t: 0 };
   private back = 0;
   /** call before every simulated tick */
-  before(f: Fighter): void { this.was.x = f.x; this.was.y = f.y; this.was.state = f.state; this.was.slot = f.slot; }
+  before(f: Fighter): void { this.was.x = f.x; this.was.y = f.y; this.was.state = f.state; this.was.slot = f.slot; this.was.mt = f.mt; this.was.t = f.t; }
 
   private pick(f: Fighter, w: World): { b: Baked; t: number; key: string; face: Face | null } {
     const base = this.def.boss ?? this.def.loadout.base, bk = this.back;
@@ -176,7 +176,8 @@ export class FighterView {
     const ov = this.override, a = this.was, same = a.state === f.state && a.slot === f.slot;
     const x = ov?.x ?? a.x + (f.x - a.x) * alpha, y = ov?.y ?? a.y + (f.y - a.y) * alpha, facing = ov?.facing ?? f.facing;
     // between two ticks (slow motion)
-    this.back = alpha < 1 && same && !frozen ? 1 - alpha : 0;
+    // only what has really moved on may be drawn in between: after a hit stop the clock stands still for one more tick
+    this.back = alpha < 1 && same && !frozen && (f.mt !== this.was.mt || f.t !== this.was.t) ? 1 - alpha : 0;
     if (!this.seen) { this.before(f); this.px = x; this.py = y; this.seen = true; this.mass = f.hp / this.def.maxHp; }
     const dx = x - this.px, dy = y - this.py; this.px = x; this.py = y;
     const running = frozen ? 0 : dt;

@@ -121,8 +121,9 @@ export class FightScene {
     const mx = (a.x + b.x) / 2;
     this.stage.key.target.position.set(mx, 0.6, 0); this.stage.key.position.copy(this.stage.key.target.position).add(this.keyOffset);
     this.stage.update(dt, time);
-    this.projectiles(w, dt, time); this.snow(w, dt); this.hazards(w, time); this.auras(w);
-    this.vfx.update(dt, this.camera.cam);
+    this.projectiles(w, dt, time); this.snow(w, dt); this.hazards(w, time); this.auras(w, dt); this.audience(w, dt, real); this.naps(w, dt);
+    // slow motion of the knock-out: the explosion goes by faster than the fighters, otherwise it hides them for a second
+    this.vfx.update(w.phase === 'ko' && dt > 0 ? Math.max(dt, real * 0.6) : dt, this.camera.cam);
     // screen effects
     this.dark += (this.darkWant - this.dark) * Math.min(1, real * 12);
     this.stage.key.intensity = this.keyI * (1 - this.dark * 0.55);
@@ -162,7 +163,7 @@ export class FightScene {
       let q = this.projs.get(p.uid);
       if (!q) {
         const m = p.def.id === 'chicken' ? { object: wrap(buildArm(this.pctx[p.owner], 'chicken').object) } : p.def.model === 'none' ? { object: new THREE.Group() } : buildProjectile(this.pctx[p.owner], p.def.model);
-        q = { m, spin: 0, id: p.def.id }; this.projs.set(p.uid, q); this.scene.add(m.object);
+        q = { m, spin: 0, id: p.def.id }; this.projs.set(p.uid, q); this.scene.add(m.object); if (p.def.model === 'rocket') audio.sfx('rocket_fly', { x: p.x, gain: 0.6 });
       }
       const o = q.m.object; o.visible = true;
       o.position.set(p.x, p.y, 0.05); const s = p.scale; o.scale.set(s * (p.def.kind === 'linear' && Math.sign(p.vx) < 0 ? -1 : 1), s, s);
@@ -221,7 +222,36 @@ export class FightScene {
     if (!l) l = this.loops[id] = this.vfx.loop(kind);
     l.set(x, y, dir, s);
   }
-  private auras(w: World) {
+  /** how many people watch: the freezer, the shop and the cellar have none */
+  private static readonly PEOPLE: Partial<Record<StageId, number>> = { yard: 0.4, market: 1, factory: 0.6, summit: 0.75 };
+  private mood = 0; private dull = 0; private cheerAt = 0;
+  private audience(w: World, dt: number, real: number): void {
+    const n = FightScene.PEOPLE[this.opts.stage] ?? 0; if (!n || dt <= 0) return;
+    this.mood *= Math.exp(-real * 0.8);
+    audio.loop('crowd', 'crowd_loop', n * (this.inCine ? 0.12 : 0.22 + 0.6 * this.mood), 1 + 0.06 * this.mood);
+    // nobody paid to see two snowmen look at each other
+    if (w.phase !== 'fight' || this.inCine || w.f.some((f) => f.combo > 0 || f.hitstop > 0 || f.state === 'attack' || f.state === 'down')) this.dull = 0;
+    else if ((this.dull += dt) > 6.5) { this.dull = -4; this.crowdSays('crowd_boo', 0.75, 0.2); }
+  }
+  /** the mood also sets how loud the murmur is for the next seconds */
+  private crowdSays(name: 'crowd_cheer' | 'crowd_gasp' | 'crowd_boo' | 'crowd_laugh', gain: number, mood: number, delay = 0): void {
+    const n = FightScene.PEOPLE[this.opts.stage] ?? 0, now = performance.now(); if (!n) return;
+    this.mood = Math.max(this.mood, mood); if (gain < 0.8 && now - this.cheerAt < 1400) return;
+    this.cheerAt = now; audio.sfx(name, { gain: gain * (0.45 + 0.55 * n), delay });
+  }
+  /** whoever stands around for too long falls asleep */
+  private bored = [0, 0];
+  private naps(w: World, dt: number): void {
+    for (const f of w.f) {
+      const i = f.id; if (f.state !== 'idle' || w.phase !== 'fight' || this.inCine) { this.bored[i] = Math.min(0, this.bored[i]); continue; }
+      const before = this.bored[i], now = (this.bored[i] += dt); if (now < 9) continue;
+      const k = Math.floor((now - 9) / 2.4), v = this.views[i];
+      if (k !== Math.floor((before - 9) / 2.4) || before < 9) { audio.sfx('snore', { x: f.x, gain: 0.55 }); this.vfx.word(['Z', 'Z z', 'Z z z'][k] ?? 'Z', { x: v.headPos.x + f.facing * 0.25, y: v.headPos.y + 0.35, z: 0.4, dir: f.facing, scale: 0.6 + k * 0.1 }); }
+      if (k >= 2) this.bored[i] = -25;
+    }
+  }
+  private lastX = [0, 0];
+  private auras(w: World, dt: number) {
     for (const f of w.f) {
       const i = f.id, v = this.views[i], alive = f.hp > 0 && w.phase !== 'over', d = this.views[i].def;
       const mid = f.y + 1;
@@ -236,6 +266,8 @@ export class FightScene {
       const part = mv?.part === 'armL' ? 'armL' : mv?.part === 'armR' ? 'armR' : null;
       const saw = part && d.loadout[part] === 'chainsaw' && mv && f.mt >= mv.first - 6 && f.mt <= mv.last + 3;
       this.loop(`spark${i}`, 'sparks', !!saw && f.contact > 0 && f.hitstop > 0, part === 'armL' ? v.tipL.x : v.tipR.x, part === 'armL' ? v.tipL.y : v.tipR.y, f.facing, 1);
+      const went = Math.abs(f.x - this.lastX[i]); this.lastX[i] = f.x; if (dt <= 0) continue;
+      audio.loop(`track${i}`, 'tracks_loop', d.loadout.base === 'tracks' && f.y <= 0.02 && went > 0.004 && f.state !== 'cine' ? Math.min(0.7, 0.25 + went * 5) : 0, 0.9 + Math.min(0.5, went * 5));
       audio.loop(`saw${i}`, 'saw_idle', d.loadout.armL === 'chainsaw' || d.loadout.armR === 'chainsaw' ? (saw ? 0.85 : 0.1) : 0, saw ? 1.35 : 1);
       audio.loop(`roll${i}`, 'roll_loop', f.state === 'attack' && f.slot === 'rage1' && f.mt > 7 && f.mt < 44 ? 1 : 0, 1);
     }
@@ -263,7 +295,7 @@ export class FightScene {
         this.voice(e.who, e.str >= 3 ? 'hurt_heavy' : 'hurt_light', e.x);
         C.shake([0, 0.16, 0.26, 0.42, 0.55][e.str] + (e.counter === 2 ? 0.2 : e.counter ? 0.1 : 0), e.dir, e.launch ? 1 : 0);
         if (e.str >= 3) { C.zoom(0.35 + (e.counter === 2 ? 0.5 : 0)); this.center(e.x, e.y); this.chroma = Math.max(this.chroma, 0.012 + e.str * 0.004 + (e.counter ? 0.012 : 0)); this.stage.react(e.str >= 4 || e.counter === 2 ? 'heavy' : 'light', e.x); }
-        if (e.counter === 2) { this.radial = 0.1; this.flashT = 0.6; C.tilt(e.dir * -1.6); }
+        if (e.counter === 2) { this.radial = 0.1; this.flashT = 0.6; C.tilt(e.dir * -1.6); this.crowdSays('crowd_gasp', 0.5, 0.6); } else this.mood = Math.max(this.mood, Math.min(0.7, 0.12 * e.combo));
         break;
       }
       case 'block': V.spawn(e.str >= 3 ? 'block_heavy' : 'block', { x: e.x, y: e.y, z: 0.35, dir: e.dir, scale: 0.75 + e.str * 0.12 }); audio.sfx(e.str >= 3 ? 'block_heavy' : 'block_light', { x: e.x }); C.shake(0.06 + e.str * 0.05, e.dir); if (e.chip > 20) V.spawn('snow_burst', { x: e.x, y: e.y, dir: e.dir, scale: 0.35 }); break;
@@ -315,13 +347,15 @@ export class FightScene {
       }
       case 'phase': if (e.p === 'fight') this.stage.react('round', 0); break;
       case 'ko': {
-        const l = e.who >= 0 ? w.f[e.who as 0 | 1] : null; this.stage.react('ko', l?.x ?? 0);
-        if (l && e.by === 'ko') { const v = this.views[l.id]; V.spawn('ko', { x: l.x, y: l.y + 1, z: 0.4, dir: -l.facing, scale: 1.4 }); V.spawn('snow_burst', { x: l.x, y: l.y + 1, z: 0.2, dir: -l.facing, scale: 2.2 }); v.flashNow(0xffffff, 1); this.voice(l.id, 'ko', l.x, true); audio.sfx('ko_boom'); C.shake(0.95, -l.facing, 0.5); C.zoom(1.5); this.center(l.x, 1.1); this.radial = 0.22; this.chroma = 0.05; this.impactFrames(7); }
+        const l = e.who >= 0 ? w.f[e.who as 0 | 1] : null; this.stage.react('ko', l?.x ?? 0); this.crowdSays(e.by === 'time' ? 'crowd_boo' : 'crowd_cheer', 1, 1, e.by === 'time' ? 1.2 : 0.7);
+        if (l && e.by === 'ko') { const v = this.views[l.id]; V.spawn('ko', { x: l.x, y: l.y + 1, z: -0.45, dir: -l.facing, scale: 1.4 }); V.spawn('snow_burst', { x: l.x, y: l.y + 1, z: 0.2, dir: -l.facing, scale: 2.2 }); v.flashNow(0xffffff, 1); this.voice(l.id, 'ko', l.x, true); audio.sfx('ko_boom'); C.shake(0.95, -l.facing, 0.5); C.zoom(1.5); this.center(l.x, 1.1); this.radial = 0.22; this.chroma = 0.05; this.impactFrames(7); }
         break;
       }
       case 'melt': V.spawn('melt', { x: e.x, y: e.y, z: 0.2, dir: 1, scale: 0.5 }); break;
-      case 'taunt': this.stage.react('taunt', w.f[e.who].x); break;
-      case 'cineHit': { const d = w.f[e.who], s = e.last ? 1.5 : 0.8; this.views[e.who].flashNow(0xffffff, 1); C.shake(e.last ? 0.9 : 0.4); this.chroma = e.last ? 0.04 : 0.02; if (e.last) { this.flashT = 1; this.impactFrames(6); this.stage.react('super', d.x); } void s; break; }
+      // whoever shows off while losing is funny, whoever does it while winning is not
+      case 'taunt': { const f = w.f[e.who], o = w.f[1 - e.who]; this.stage.react('taunt', f.x); this.crowdSays(f.hp / this.views[e.who].def.maxHp > o.hp / this.views[1 - e.who].def.maxHp + 0.15 ? 'crowd_boo' : 'crowd_laugh', 0.7, 0.4, 0.25); break; }
+      case 'combo': if (e.hits >= 5 || e.dmg > 2600) this.crowdSays('crowd_cheer', 0.6, 0.8); break;
+      case 'cineHit': { const d = w.f[e.who], s = e.last ? 1.5 : 0.8; this.views[e.who].flashNow(0xffffff, 1); C.shake(e.last ? 0.9 : 0.4); this.chroma = e.last ? 0.04 : 0.02; if (e.last) { this.flashT = 1; this.impactFrames(6); this.stage.react('super', d.x); this.crowdSays('crowd_cheer', 0.85, 1, 0.5); } void s; break; }
       case 'trait': this.trait(e, w); break;
       default: break;
     }

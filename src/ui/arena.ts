@@ -50,13 +50,12 @@ export class Arena {
   private end(w: World, m: FightMode): void {
     const r = this.run, n = r.nodes[r.at];
     award({ w, me: 0, foe: n.foe, boss: n.boss, won: w.winner === 0, mode: 'arena' });
-    if (w.winner !== 0) { this.lose(w, false); return; }
+    if (w.winner !== 0) { this.lose(w, false, m.photo); return; }
     const list = rewards(r, w), got = list.reduce((s, x) => s + x.coal, 0);
     if (!save.beaten.includes(n.foe)) { save.beaten.push(n.foe); if (n.boss) app.toast('shop', t(tr('New stock', 'Neue Ware')), t(tr('Ruprecht has unpacked something.', 'Ruprecht hat etwas ausgepackt.'))); persist(); }
     advance(r, w, got); void audio.music('victory', 0.2);
     if (r.at >= r.nodes.length) { this.done(list, got); return; }
-    app.push(perkScreen(list, got, offers(r), r, (p: Perk) => { takePerk(r, p, save); void this.next(); }));
-    void m;
+    app.push(perkScreen(list, got, offers(r), r, (p: Perk) => { takePerk(r, p, save); void this.next(); }, m.photo));
   }
   private done(list: Reward[], got: number): void {
     const r = this.run; save.wins++; persist();
@@ -65,14 +64,14 @@ export class Arena {
       stop: () => { const c = settle(save, r, true); persist(); void this.after(c, r, null); },
     }));
   }
-  private lose(w: World, gaveUp: boolean): void {
+  private lose(w: World, gaveUp: boolean, photo: HTMLCanvasElement | null = null): void {
     const r = this.run; r.time += w.frame / 60; r.best.combo = Math.max(r.best.combo, w.f[0].stats.maxCombo); r.best.dmg = Math.max(r.best.dmg, Math.round(w.f[0].stats.maxComboDmg));
     if (gaveUp) award({ event: 'giveup' });
-    const got = settle(save, r, false); persist(); void this.after(got, r, { w, gaveUp });
+    const got = settle(save, r, false); persist(); void this.after(got, r, { gaveUp, photo });
   }
-  private after(got: number, r: Run, lost: { w: World; gaveUp: boolean } | null): Promise<void> {
+  private after(got: number, r: Run, lost: { gaveUp: boolean; photo: HTMLCanvasElement | null } | null): Promise<void> {
     void audio.music(lost ? 'gameover' : 'victory', 0.3);
-    return app.go(() => resultScreen(r, got, lost ? { foe: this.foe, gaveUp: lost.gaveUp } : null, { again: () => Arena.start(), shop: () => void app.go(() => shopScreen()), menu: () => void app.go(() => menuScreen()) }));
+    return app.go(() => resultScreen(r, got, lost ? { foe: this.foe, ...lost } : null, { again: () => Arena.start(), shop: () => void app.go(() => shopScreen()), menu: () => void app.go(() => menuScreen()) }));
   }
 }
 void pickOne;

@@ -27,7 +27,7 @@ export class FightRunner {
   stepper: ((w: World) => boolean) | null = null;
   constructor(w: World, scene: FightScene, sources: [Source, Source]) { this.w = w; this.scene = scene; this.sources = sources; }
 
-  slowmo(to: number, seconds: number): void { this.slow = { left: seconds, to }; audio.muffle(0.55); }
+  slowmo(to: number, seconds: number): void { this.slow = { left: seconds, to }; audio.muffle(0.55); audio.sfx('slowmo_in', { gain: 0.6 }); }
 
   tick(): void {
     const w = this.w, v = this.scene.views;
@@ -40,7 +40,7 @@ export class FightRunner {
   frame(realDt: number): void {
     const real = snap(realDt);
     let scale = this.speed;
-    if (this.slow) { scale *= this.slow.to; this.slow.left -= real; if (this.slow.left <= 0) { this.slow = null; audio.muffle(0); } }
+    if (this.slow) { scale *= this.slow.to; this.slow.left -= real; if (this.slow.left <= 0) { this.slow = null; audio.muffle(0); audio.sfx('slowmo_out', { gain: 0.5 }); } }
     let dt = real * scale;
     if (this.paused) { dt = 0; if (this.advance > 0) { this.advance--; this.tick(); dt = TICK; } }
     else {
