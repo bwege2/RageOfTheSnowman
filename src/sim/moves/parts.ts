@@ -33,7 +33,7 @@ export const BASE_MOVES: Record<BaseId, () => Moves> = {
     airB: move('airB', 'b.tracks.air', 'Steamroller', { f: [11, 14, 14], part: 'base', stance: 'air', hit: { box: [-0.45, -0.2, 0.55, 0.7], dmg: 900, str: 3, level: 'over', stun: [21, 16], air: [0.02, -0.14], effect: 'groundbounce' } }),
   }),
   spring: () => ({
-    stB: move('stB', 'b.spring.st', 'Boing', { f: [8, 4, 17], part: 'base', motion: [[4, 10, 0.3]], cancel: { special: 'contact', super: 'contact', jump: 'hit', rush: 'contact' }, hit: { box: [0.1, 0.3, 0.92, 1.4], dmg: 660, str: 2, adv: [0, -5], launch: [0.022, 0.165], jug: [1, 1, 1], sfx: 'hit_boing' }, cues: [{ f: 5, sfx: 'spring_boing' }] }),
+    stB: move('stB', 'b.spring.st', 'Boing', { f: [8, 4, 15], part: 'base', motion: [[4, 10, 0.3]], cancel: { special: 'contact', super: 'contact', jump: 'hit', rush: 'contact' }, hit: { box: [0.1, 0.3, 0.92, 1.4], dmg: 660, str: 2, adv: [0, -5], launch: [0.022, 0.165], jug: [1, 1, 1], sfx: 'hit_boing' }, cues: [{ f: 5, sfx: 'spring_boing' }] }),
     crB: move('crB', 'b.spring.cr', 'Trip Wire', { f: [10, 4, 21], part: 'base', stance: 'crouch', hit: { box: [0.1, 0.0, 1.2, 0.42], dmg: 700, str: 3, level: 'low', adv: [0, -12], launch: [0.026, 0.075], kd: 'hard', jug: [2, 1, 0], sfx: 'hit_boing' } }),
     airB: move('airB', 'b.spring.air', 'Pogo Stomp', { f: [7, 26, 10], part: 'base', stance: 'air', jump: { f: 6, vx: 0.045, vy: -0.155, g: 0.004 }, script: 'pogo', hit: { box: [-0.36, -0.25, 0.42, 0.5], dmg: 700, str: 2, level: 'over', stun: [17, 12], jug: [1, 1, 2], sfx: 'hit_boing' }, cues: [{ f: 5, sfx: 'spring_boing' }] }),
   }),
@@ -80,7 +80,7 @@ export const HEAD_MOVES: Record<HeadId, () => Move[]> = {
   },
   gatling: () => {
     const shots = (from: number, n: number, gap: number): [number, ProjDef][] => Array.from({ length: n }, (_, i) => [from + i * gap, carrot({ y: 1.42 - (i % 3) * 0.05 })]);
-    const m = move('spN', 'h.gatling', 'Five a Day', { f: [16, 25, 22], part: 'head', cancel: SP, proj: shots(16, 5, 6), loop: { btn: 'SP', from: 34, to: 40, n: 7 }, cues: [{ f: 8, sfx: 'gatling' }], info: 'Hold to keep shooting vegetables' });
+    const m = move('spN', 'h.gatling', 'Five a Day', { f: [14, 25, 18], part: 'head', cancel: SP, proj: shots(14, 5, 6), loop: { btn: 'SP', from: 32, to: 38, n: 7 }, cues: [{ f: 8, sfx: 'gatling' }], info: 'Hold to keep shooting vegetables' });
     return [m, od(m, 'spN+', 'Ten a Day', { total: 58, loop: undefined, proj: Array.from({ length: 10 }, (_, i) => [12 + i * 3, carrot({ y: 1.45 - (i % 5) * 0.17, vx: 0.24, hp: 2, hit: { ...carrot().hit, dmg: 150, jug: [1, 0, 3] } })] as [number, ProjDef]) })];
   },
 };
@@ -88,8 +88,8 @@ export const HEAD_MOVES: Record<HeadId, () => Move[]> = {
 // ------------------------------------------------------------------------------------------------ backs (down + special)
 
 const mortar = (vx: number, o: Partial<ProjDef> = {}): ProjDef => ({
-  id: 'mortar', model: 'rocket', kind: 'arc', x: -0.25, y: 1.5, vx, vy: 0.185, g: 0.0082, w: 0.14, h: 0.14, life: 120, blast: 0.75,
-  hit: { dmg: 480, level: 'mid', str: 3, stun: [26, 20], push: [0.5, 0.5], launch: [0.02, 0.15], jug: [1, 1, 2], fx: 'firework', sfx: 'firework_burst', chip: 40 }, ...o,
+  id: 'mortar', model: 'rocket', kind: 'arc', x: -0.25, y: 1.5, vx, vy: 0.185, g: 0.0082, w: 0.14, h: 0.14, life: 120, blast: 0.68,
+  hit: { dmg: 440, level: 'mid', str: 3, stun: [26, 20], push: [0.5, 0.5], launch: [0.02, 0.15], jug: [1, 1, 2], fx: 'firework', sfx: 'firework_burst', chip: 40 }, ...o,
 });
 const elf = (o: Partial<ProjDef> = {}): ProjDef => ({
   id: 'elf', model: 'elf', kind: 'ground', x: 0.5, y: 0.6, vx: 0.072, vy: 0.04, g: 0.008, w: 0.24, h: 0.34, life: 130, hp: 1, arm: 6,
@@ -115,13 +115,13 @@ export const BACK_MOVES: Record<BackId, () => Move[]> = {
   },
   tesla: () => {
     const m = move('spD', 'k.tesla', 'Static Shock', {
-      f: [11, 14, 22], part: 'back', cancel: SP, whoosh: null, hit: { box: [-0.95, 0.0, 1.0, 2.0], dmg: 850, str: 4, adv: [10, -7], push: [0.25, 0.8], stop: 18, effect: 'shock', fx: 'hit_electric', sfx: 'hit_electric', jug: [1, 1, 3], air: [0.01, 0.12], chip: 60 },
-      dis: 0.2, cues: [{ f: 3, sfx: 'tesla_charge' }, { f: 11, vfx: 'electric_aura', y: 1 }, { f: 11, sfx: 'tesla_zap' }], info: 'Electric aura. Stuns long enough for a follow-up',
+      f: [10, 14, 20], part: 'back', cancel: SP, whoosh: null, hit: { box: [-0.95, 0.0, 1.0, 2.0], dmg: 850, str: 4, adv: [10, -7], push: [0.25, 0.8], stop: 18, effect: 'shock', fx: 'hit_electric', sfx: 'hit_electric', jug: [1, 1, 3], air: [0.01, 0.12], chip: 60 },
+      dis: 0.2, cues: [{ f: 3, sfx: 'tesla_charge' }, { f: 10, vfx: 'electric_aura', y: 1 }, { f: 10, sfx: 'tesla_zap' }], info: 'Electric aura. Stuns long enough for a follow-up',
     });
     return [m, od(m, 'spD+', 'Tangled Again', { inv: [[1, 12, 'strike']] }, (h) => ({ ...h, from: 9, to: 24, box: [-1.35, 0, 1.4, 2.5], dmg: 1100, adv: [17, -2] }))];
   },
   fireworks: () => {
-    const m = move('spD', 'k.fireworks', 'Leftover Mortar', { f: [16, 13, 18], part: 'back', cancel: SP, proj: [[16, mortar(0.034)], [22, mortar(0.06)], [28, mortar(0.088)]], cues: [{ f: 15, sfx: 'firework_launch' }, { f: 21, sfx: 'firework_launch' }, { f: 27, sfx: 'firework_launch' }], info: 'Three rockets that land in front of you, one after the other' });
+    const m = move('spD', 'k.fireworks', 'Leftover Mortar', { f: [17, 13, 20], part: 'back', cancel: SP, proj: [[17, mortar(0.034)], [23, mortar(0.06)], [29, mortar(0.088)]], cues: [{ f: 15, sfx: 'firework_launch' }, { f: 21, sfx: 'firework_launch' }, { f: 27, sfx: 'firework_launch' }], info: 'Three rockets that land in front of you, one after the other' });
     return [m, od(m, 'spD+', 'Grand Finale', { proj: [0.024, 0.042, 0.06, 0.078, 0.096].map((vx, i) => [12 + i * 5, mortar(vx, { hit: { ...mortar(0).hit, dmg: 650 } })] as [number, ProjDef]), total: 48 })];
   },
   sack: () => {

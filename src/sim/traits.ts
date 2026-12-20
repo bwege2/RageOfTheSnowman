@@ -98,7 +98,7 @@ export function tickTraits(w: World, f: Fighter) {
       const ph = f.hp > d.maxHp * 0.66 ? 0 : f.hp > d.maxHp * 0.33 ? 1 : 2;
       if (ph > f.phase && !inCombo(f) && f.y <= 0 && f.hitstop === 0) { f.phase = ph; setState(f, 'special', 70); f.strikeInv = 80; f.throwInv = 80; addRage(w, f, 700); addFrost(f, 3000); say(w, f, 'phase', ph + 1); }
       // it is simply too warm in here
-      if (w.phaseT % 30 === 0 && o.hp > 60 && o.state !== 'cine') { const m = 14 + f.phase * 11; o.hp = Math.max(1, o.hp - m); w.events.push({ e: 'melt', who: o.id, amt: m, x: o.x, y: 1 }); }
+      if (w.phaseT % 30 === 0 && o.hp > 60 && o.state !== 'cine') { const m = 9 + f.phase * 7; o.hp = Math.max(1, o.hp - m); w.events.push({ e: 'melt', who: o.id, amt: m, x: o.x, y: 1 }); }
       break;
     }
   }

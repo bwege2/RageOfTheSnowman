@@ -151,7 +151,7 @@ export const BOSS_STATS: Record<BossId, BossStats> = {
   guenther: { hp: 11600, dmg: 0.95, speed: 0.9, half: 0.45, tall: 1.95, traits: ['drunk'], def: { hints: { zone: ['spB', 'spD', 'spB'], ender: ['spN', 'spF'], approach: ['spF'], heal: 'spD' } } },
   bunny: { hp: 12000, dmg: 1.1, speed: 1.2, half: 0.36, tall: 1.9, traits: [], def: { jumpV: 0.226, jumpX: 0.064, hints: { zone: ['spN', 'spN', 'spD'], ender: ['spN'], approach: ['spF', 'spD', 'fwH'] } } },
   santa: { hp: 12200, dmg: 0.92, speed: 0.92, half: 0.46, tall: 2.1, traits: ['phase2'], def: { hints: { zone: ['spN', 'spB', 'spD'], ender: ['spF', 'spN'], approach: ['spF', 'spD'] } } },
-  sun: { hp: 11400, dmg: 0.82, speed: 1.02, half: 0.44, tall: 2.15, traits: ['heat', 'levitate'], def: { hints: { zone: ['spN', 'spD', 'spB', 'spN'], ender: ['spF', 'spN'], approach: ['spF'] } } },
+  sun: { hp: 11000, dmg: 0.8, speed: 1.02, half: 0.44, tall: 2.15, traits: ['heat', 'levitate'], def: { hints: { zone: ['spN', 'spD', 'spB', 'spN'], ender: ['spF', 'spN'], approach: ['spF'] } } },
   ruprecht: { hp: 12400, dmg: 0.86, speed: 1.06, half: 0.38, tall: 2.15, traits: ['catalog'], def: { hints: { zone: ['spN', 'spB', 'spF'], ender: ['spN'], approach: ['spF', 'spD'] } } },
 };
 export function bossMoves(id: BossId): Set {

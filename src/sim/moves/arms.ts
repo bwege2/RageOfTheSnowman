@@ -213,11 +213,11 @@ function glove(): Set {
 function chicken(): Set {
   const q = { fx: 'hit_squeak', sfx: 'hit_squeak', rageMul: 7 } as const;
   const throwIt = (dmg: number, hits: number): ProjDef => ({ id: 'chicken', model: 'none', kind: 'boomerang', x: 0.8, y: 1.1, vx: 0.15, g: 0.0042, w: 0.2, h: 0.2, life: 90, hits, gap: 12, hp: 2, hit: { dmg, level: 'mid', str: 2, stun: [20, 15], push: [0.3, 0.4], jug: [1, 0, 3], ...q } });
-  const sp = move('spF', 'r.chicken.sp', 'Boomerang of Shame', { f: [14, 1, 26], part: 'armR', cancel: SP, proj: [[14, throwIt(190, 3)]], cues: [{ f: 10, sfx: 'whoosh_heavy' }, { f: 12, sfx: 'hit_squeak' }], info: 'It comes back. The shame stays' });
+  const sp = move('spF', 'r.chicken.sp', 'Boomerang of Shame', { f: [14, 1, 26], part: 'armR', cancel: SP, proj: [[14, throwIt(260, 3)]], cues: [{ f: 10, sfx: 'whoosh_heavy' }, { f: 12, sfx: 'hit_squeak' }], info: 'It comes back. The shame stays' });
   return {
     names: ['Insult', 'Poultry in Motion', 'Chicken Dance', 'Free-Range Drop'],
-    st: { f: [8, 3, 14], hit: { box: [0.15, 0.95, 1.2, 1.45], dmg: 360, str: 3, adv: [6, 0], stop: 9, ...q } },
-    cr: { f: [8, 4, 19], inv: [[4, 9, 'air']], hit: { box: [0.05, 0.75, 0.9, 2.1], dmg: 330, str: 3, adv: [0, -8], launch: [0.01, 0.186], jug: [1, 1, 1], ...q } },
+    st: { f: [8, 3, 14], hit: { box: [0.15, 0.95, 1.3, 1.45], dmg: 460, str: 3, adv: [6, 0], stop: 9, ...q } },
+    cr: { f: [8, 4, 19], inv: [[4, 9, 'air']], hit: { box: [0.05, 0.75, 0.9, 2.1], dmg: 420, str: 3, adv: [0, -8], launch: [0.01, 0.186], jug: [1, 1, 1], ...q } },
     fw: { f: [17, 15, 16], motion: [[6, 30, 0.8]], hits: [17, 23, 29].map((f, i): H => ({ at: [f, f + 2], box: [0.1, 0.7, 1.2, 1.6], dmg: 160, str: 2, ...(i === 2 ? { adv: [8, 1] as [number, number] } : { stun: [18, 15] as [number, number], push: [0.1, 0.12] as [number, number], stop: 6 }), ...q })) },
     air: { f: [7, 8, 12], hit: { box: [0.0, 0.0, 1.0, 1.0], dmg: 330, str: 3, ...q } },
     sp: [sp, od(sp, 'spF+', 'Murder of One Chicken', { proj: [[10, throwIt(230, 5)], [18, { ...throwIt(230, 5), y: 0.6 }]] })],
