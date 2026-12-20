@@ -43,13 +43,13 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 for (let i = 0; !/WebDriver BiDi listening/.test(err); i++) { if (i > 300 || ff.exitCode !== null) { console.error('Firefox did not start', err.slice(-500)); process.exit(2); } await wait(100); }
 
 const ws = new WebSocket(`ws://127.0.0.1:${port}/session`); await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = () => no(new Error('no connection to Firefox')); });
-let n = 0; const open = new Map(), logs = [];
+let n = 0, got = 0, largest = 0, lastAt = Date.now(); const open = new Map(), logs = [];
 ws.onmessage = (m) => {
-  const d = JSON.parse(m.data);
+  got++; largest = Math.max(largest, m.data.length); lastAt = Date.now(); const d = JSON.parse(m.data);
   if (d.id !== undefined) { const o = open.get(d.id); open.delete(d.id); if (d.type === 'error') o?.no(new Error(`${d.error}: ${d.message}`)); else o?.ok(d.result); } else if (d.method === 'log.entryAdded') logs.push(`[${d.params.level}] ${d.params.text}`);
 };
 // the remote control can break off while the page happily goes on: say so instead of waiting for an answer for ever
-let gone = null; ws.onclose = () => { gone = new Error('the remote control of Firefox broke off (this is not an error of the page)'); for (const o of open.values()) o.no(gone); open.clear(); };
+let gone = null; ws.onclose = (e) => { gone = new Error(`the remote control of Firefox broke off: code ${e.code} ${e.reason || '(no reason)'}, ${got} messages so far, largest ${largest}, last ${Date.now() - lastAt} ms ago, ${open.size} open questions, Firefox ${ff.exitCode === null && ff.signalCode === null ? 'still runs' : `ended with ${ff.exitCode ?? ff.signalCode}`}; its last words: ${err.trim().split('\n').slice(-4).join(' | ').slice(-500)}`); for (const o of open.values()) o.no(gone); open.clear(); };
 const send = (method, params) => new Promise((ok, no) => { if (gone) { no(gone); return; } open.set(++n, { ok, no }); ws.send(JSON.stringify({ id: n, method, params })); });
 
 let code = 0;

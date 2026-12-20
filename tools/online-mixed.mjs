@@ -1,7 +1,8 @@
 // Online duel between two different browsers, the real thing with PeerJS and WebRTC, but without the internet:
 //   node tools/firefox.mjs --steps tools/online-mixed.mjs --size 800x450
 // First Chromium opens the room and Firefox joins, a whole duel; then the other way round until the fight runs.
-// BASE=http://127.0.0.1:5200 uses another server, REMATCH=3 plays that many rematches, RAM and time permitting.
+// BASE=http://127.0.0.1:5200 uses another server, REMATCH=3 plays that many rematches,
+// ONLY=firefox leaves out the first half.
 import { chromium } from 'playwright-core';
 import { spawn } from 'node:child_process';
 
@@ -36,6 +37,6 @@ export default async ({ go, run, until, shot, key, wait, log }) => {
       const e = await Promise.all([host, guest].map((b) => b.run("[...__room.wins].join(':')"))); check('same score on both sides', e[0] === e[1], e.join(' / '));
     }
   };
-  try { await duel(C, F, true); await duel(F, C, !!process.env.REMATCH); } catch (e) { bad ||= 1; log('FAIL', e.message.split('\n')[0]); } finally { if (errors.length) log([...new Set(errors)].slice(0, 8).join('\n')); await browser.close(); broker.kill(); }
+  try { if (process.env.ONLY !== 'firefox') await duel(C, F, true); await duel(F, C, !!process.env.REMATCH); } catch (e) { bad ||= 1; log('FAIL', e.message.split('\n')[0]); } finally { if (errors.length) log([...new Set(errors)].slice(0, 8).join('\n')); await browser.close(); broker.kill(); }
   log(bad ? 'NOT ok' : 'Firefox and Chromium can fight each other');
 };
