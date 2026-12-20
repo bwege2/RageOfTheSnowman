@@ -5,12 +5,13 @@ import { persist, reset, save, type Settings } from '../../game/save.ts';
 import type { Btn } from '../../sim/types.ts';
 import { app, type Screen } from '../app.ts';
 import { div, h, span, type Child } from '../dom.ts';
+import { DIFFICULTY, level } from '../level.ts';
 
 export function row(label: Child, value: () => Child, adjust: (d: 1 | -1) => void, hint?: string): HTMLElement {
   const v = div('val'), draw = () => v.replaceChildren(...[value()].flat().filter(Boolean).map((x) => (x instanceof Node ? x : String(x))) as (Node | string)[]); draw();
   return h('div', { class: 'opt', adjust: (d) => { adjust(d); draw(); }, click: () => { adjust(1); draw(); audio.sfx('ui_tick'); } }, span('opt-l', label, hint ? h('small', null, hint) : null), v);
 }
-export const pickRow = <X>(label: Child, list: [X, string][], get: () => X, set: (v: X) => void, hint?: string): HTMLElement => {
+export const pickRow = <X>(label: Child, list: [X, Child][], get: () => X, set: (v: X) => void, hint?: string): HTMLElement => {
   const at = () => Math.max(0, list.findIndex(([v]) => v === get()));
   return row(label, () => [span('arr', '◀'), h('b', null, list[at()][1]), span('arr', '▶')], (d) => set(list[(at() + d + list.length) % list.length][0]), hint);
 };
@@ -23,7 +24,7 @@ export function optionsScreen(onLang?: () => void): Screen {
   const set = <K extends keyof Settings>(k: K) => (v: Settings[K]) => { save.settings[k] = v; changed(); };
   const build = (): HTMLElement => div('panel big', h('h2', null, t(tr('OPTIONS', 'OPTIONEN'))), div('opts',
     pickRow<'en' | 'de'>(t(tr('Language', 'Sprache')), [['en', 'English'], ['de', 'Deutsch']], () => S.lang, (v) => { S.lang = v; changed(); const i = [...s.el.querySelectorAll('.f')].indexOf(app.focus.cur!); s.el.replaceChildren(build()); app.focus.attach(s.el, [...s.el.querySelectorAll<HTMLElement>('.f')][i]); onLang?.(); }),
-    pickRow(t(tr('Difficulty', 'Schwierigkeit')), [[0, t(tr('Powder (soft)', 'Pulverschnee (weich)'))], [1, t(tr('Packed snow', 'Pappschnee'))], [2, t(tr('Black ice', 'Blitzeis'))]], () => S.difficulty, set('difficulty') as (v: 0 | 1 | 2) => void, t(tr('Harder opponents pay more coal.', 'Härtere Gegner zahlen mehr Kohle.'))),
+    pickRow(t(tr('Difficulty', 'Schwierigkeit')), DIFFICULTY.map((x, i): [0 | 1 | 2, Child] => [i as 0 | 1 | 2, level(i, 3, x)]), () => S.difficulty, set('difficulty') as (v: 0 | 1 | 2) => void, t(tr('Harder opponents pay more coal.', 'Härtere Gegner zahlen mehr Kohle.'))),
     h('button', { class: 'opt link', click: () => app.push(controlsScreen()) }, span('opt-l', t(tr('Controls', 'Steuerung'))), div('val', '▶')),
     slider(tr('Overall volume', 'Gesamtlautstärke'), 'master'), slider(tr('Music', 'Musik'), 'music'), slider(tr('Violence (sounds)', 'Gewalt (Geräusche)'), 'sfx'), slider(tr('Voices', 'Stimmen'), 'voice'),
     pickRow(t(tr('Picture quality', 'Bildqualität')), [['auto', t(tr('Automatic', 'Automatisch'))], ['high', t(tr('High', 'Hoch'))], ['medium', t(tr('Medium', 'Mittel'))], ['low', t(tr('Potato', 'Kartoffel'))]], () => S.quality, set('quality') as (v: 'auto' | 'low' | 'medium' | 'high') => void),

@@ -8,7 +8,7 @@
 // Options: --size 1280x720  --wait 800 (ms after ready)  --timeout 45000  --quiet
 // A page may set window.__ready = true when it is done loading; otherwise load + wait is used.
 import { chromium } from 'playwright-core';
-import { mkdirSync, rmdirSync, statSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmdirSync, statSync } from 'node:fs';
 import { dirname, extname } from 'node:path';
 
 const a = {};
@@ -26,8 +26,12 @@ mkdirSync(dirname(out), { recursive: true });
 mkdirSync('.work', { recursive: true });
 let lock = '';
 const t0 = Date.now();
+// a browser with this game needs about 2 GB: wait while the computer is short of memory, and then use only one
+const freeGB = () => { try { return Number(/MemAvailable:\s+(\d+)/.exec(readFileSync('/proc/meminfo', 'utf8'))[1]) / 1048576; } catch { return 99; } };
+while (freeGB() < 2.2 && Date.now() - t0 < 120000) await new Promise((r) => setTimeout(r, 1500));
+const SLOTS = freeGB() < 7 ? ['.work/shot.lock0'] : ['.work/shot.lock0', '.work/shot.lock1'];
 while (!lock) {
-  for (const l of ['.work/shot.lock0', '.work/shot.lock1']) {
+  for (const l of SLOTS) {
     try { mkdirSync(l); lock = l; break; } catch {
       try { if (Date.now() - statSync(l).mtimeMs > 180000) rmdirSync(l); } catch {}
     }

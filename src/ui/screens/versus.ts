@@ -11,7 +11,8 @@ import { save } from '../../game/save.ts';
 import { ARMS, BACKS, BASES, buildDef, HEADS, STARTER } from '../../sim/loadout.ts';
 import { IN, type FighterDef, type Loadout, type World } from '../../sim/types.ts';
 import { app, type Screen } from '../app.ts';
-import { cap, div, h, span } from '../dom.ts';
+import { cap, div, h, span, type Child } from '../dom.ts';
+import { level as strength } from '../level.ts';
 import { FightMode } from '../fightMode.ts';
 import { icon } from '../icon.ts';
 import { devices, Human } from '../players.ts';
@@ -97,8 +98,8 @@ export async function versusSetup(cpu: boolean): Promise<Screen> {
   const P = [new Picker(0, mem.picks[0], () => pair.touch(), t(tr('PLAYER 1', 'SPIELER 1'))), new Picker(1, mem.picks[1], () => pair.touch(), cpu ? t(tr('COMPUTER', 'COMPUTER')) : t(tr('PLAYER 2', 'SPIELER 2')))] as const;
   const bar = div('vs-bar'); let level = mem.level;
   const drawBar = () => {
-    const c = (l: string, v: string, f: (d: 1 | -1) => void) => h('button', { class: 'vs-opt', click: () => { f(1); audio.sfx('ui_tick'); drawBar(); } }, span('pl', l), h('b', null, v));
-    bar.replaceChildren(c(t(tr('Stage', 'Arena')), t(STAGES[mem.stage][1]), (d) => { mem.stage = (mem.stage + d + STAGES.length) % STAGES.length; }), c(t(tr('Rounds to win', 'Runden zum Sieg')), String(mem.best), () => { mem.best = (mem.best % 3) + 1; }), cpu ? c(t(tr('Computer', 'Computer')), t(LEVELS[level][1]), (d) => { level = mem.level = (level + d + LEVELS.length) % LEVELS.length; }) : '');
+    const c = (l: string, v: Child, f: (d: 1 | -1) => void) => h('button', { class: 'vs-opt', click: () => { f(1); audio.sfx('ui_tick'); drawBar(); } }, span('pl', l), h('b', null, v));
+    bar.replaceChildren(c(t(tr('Stage', 'Arena')), t(STAGES[mem.stage][1]), (d) => { mem.stage = (mem.stage + d + STAGES.length) % STAGES.length; }), c(t(tr('Rounds to win', 'Runden zum Sieg')), String(mem.best), () => { mem.best = (mem.best % 3) + 1; }), cpu ? c(t(tr('Computer', 'Computer')), strength(level, LEVELS.length, LEVELS[level][1]), (d) => { level = mem.level = (level + d + LEVELS.length) % LEVELS.length; }) : '');
   };
   drawBar(); let started = false, turn = 0;
   const s: Screen = {

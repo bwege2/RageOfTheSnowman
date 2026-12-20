@@ -5,7 +5,8 @@ import { pickOne, t, tr } from '../../game/lang.ts';
 import { save } from '../../game/save.ts';
 import { foeDef, FOES } from '../../game/opponents.ts';
 import { app, type Screen } from '../app.ts';
-import { div, h, span } from '../dom.ts';
+import { div, h, span, type Child } from '../dom.ts';
+import { DIFFICULTY, level } from '../level.ts';
 import { icon } from '../icon.ts';
 import { Show } from '../show.ts';
 import { NEWS } from '../texts.ts';
@@ -53,14 +54,16 @@ export async function menuScreen(): Promise<Screen> { const show = await backdro
 
 function menu(show: Show): Screen {
   show.actor(0, { x: 1.5, z: 0.5, facing: -1 }); show.actor(1, { x: -2.6, z: -2.2, facing: 1 }); show.shot({ x: 0.2, y: 1.05, dist: 5.2, yaw: 14, pitch: 3 }, 2.5);
-  const entry = (n: string, sub: string, ic: string, f: () => void, first = false) => h('button', { class: `entry${first ? ' is-first' : ''}`, click: () => { audio.sfx('ui_select'); f(); } }, h('i', { class: 'ic', html: icon(ic) }), h('span', null, n), h('small', null, sub));
+  const tag = h('em', { class: 'lvl-tag' }), paint = () => tag.replaceChildren(level(save.settings.difficulty, 3, DIFFICULTY[save.settings.difficulty])); paint();
+  const options = () => { const o = optionsScreen(() => { app.close(s); app.open(menu(show)); }); o.closed = paint; app.push(o); };
+  const entry = (n: string, sub: Child, ic: string, f: () => void, first = false) => h('button', { class: `entry${first ? ' is-first' : ''}`, click: () => { audio.sfx('ui_select'); f(); } }, h('i', { class: 'ic', html: icon(ic) }), h('span', null, n), h('small', null, sub));
   const s: Screen = {
     el: div('scr main', div('main-l', logo(), div('menu',
-      entry(t(tr('ARENA', 'ARENA')), save.best ? t(tr(`Record: ${save.best} victories`, `Rekord: ${save.best} Siege`)) : t(tr('Climb, fight, melt, repeat', 'Hoch, hauen, schmelzen, noch mal')), 'arena', () => Arena.start(), true),
+      entry(t(tr('ARENA', 'ARENA')), [save.best ? t(tr(`Record: ${save.best} victories`, `Rekord: ${save.best} Siege`)) : t(tr('Climb, fight, melt, repeat', 'Hoch, hauen, schmelzen, noch mal')), tag], 'arena', () => Arena.start(), true),
       entry(t(tr('SHOP', 'LADEN')), t(tr('Ruprecht\'s Tools for Destruction', 'Ruprechts Werkzeuge der Zerstörung')), 'shop', () => void app.go(() => shopScreen())),
       entry(t(tr('VERSUS', 'DUELL')), t(tr('Friends, robots, strangers', 'Freunde, Roboter, Fremde')), 'versus', () => app.push(versusMenu())),
       entry(t(tr('TRAINING', 'TRAINING')), t(tr('In a freezer, where else', 'In der Tiefkühltruhe, wo sonst')), 'training', () => app.push(trainingMenu())),
-      entry(t(tr('OPTIONS', 'OPTIONEN')), t(tr('Language, sound, controls', 'Sprache, Ton, Steuerung')), 'gear', () => app.push(optionsScreen(() => { app.close(s); app.open(menu(show)); }))),
+      entry(t(tr('OPTIONS', 'OPTIONEN')), t(tr('Language, sound, controls', 'Sprache, Ton, Steuerung')), 'gear', options),
       div('menu-small', h('button', { class: 'btn small', click: () => { audio.sfx('ui_select'); app.push(medalScreen()); } }, t(tr('Trophies', 'Trophäen')), ` ${save.achievements.length}/${MEDALS.length}`), h('button', { class: 'btn small', click: () => { audio.sfx('ui_select'); app.push(creditsScreen()); } }, t(tr('Credits', 'Mitwirkende')))))),
       div('purse', h('i', { class: 'ic', html: icon('coal') }), h('b', null, String(save.coal)), save.wins ? span('wins', `★ ${save.wins}`) : null), ticker()),
   };

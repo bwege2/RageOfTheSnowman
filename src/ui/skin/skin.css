@@ -272,6 +272,11 @@
 .massbar i { background:linear-gradient(#fff 0 32%,#e6f5ff 32% 70%,#8fd6ff 70%); }
 .perk-mass .warn { display:table; margin-top:.3em; background:var(--flyer); color:#fff; padding:.05em .7em; transform:skewX(-8deg); }
 
+/* difficulty: colour and number of snowballs, for everybody who does not know what black ice is */
+.lvl { display:inline-flex; align-items:center; gap:.55em; padding:.06em .55em .02em; background:var(--ink); color:var(--c); text-shadow:none; white-space:nowrap; }
+.pips { display:inline-flex; gap:.24em; } .pips u { width:.56em; height:.56em; border-radius:50%; background:rgba(255,255,255,.2); } .pips u.on { background:var(--c); }
+.lvl-tag { margin-left:.7em; }
+
 /* ------------------------------------------------------------------------------------------ results: the receipt */
 .result { background:var(--dots-w) 0 0/calc(var(--u)*1.6) calc(var(--u)*1.6), linear-gradient(#1b1030,#05070f); }
 .result.won { background:var(--dots-w) 0 0/calc(var(--u)*1.6) calc(var(--u)*1.6), linear-gradient(#143a7a,#071028); }

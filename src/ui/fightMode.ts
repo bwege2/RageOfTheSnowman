@@ -133,7 +133,8 @@ export class FightMode implements Mode {
   private finale(dt: number): void {
     const w = this.w; if (w.phase !== 'ko' && w.phase !== 'over') return; this.koT += dt; const o = this.o, win = w.winner === 0 || w.winner === 1 ? w.winner : null, h = this.hud;
     if (win !== null && this.koT > 2.5 && !this.said) {
-      this.said = true; const f = w.f[win]; this.scene.camera.look({ x: f.x + f.facing * 0.2, y: this.scene.views[win].body.dims.headY * 0.8, dist: 3.2 * this.scene.views[win].body.dims.headY / 1.5, yaw: f.facing * 18, pitch: -2, roll: 0, fov: 32 }, 4);
+      this.said = true; const f = w.f[win], V = this.scene.views[win]; // some winners lie down
+      this.scene.camera.look({ x: f.x + f.facing * 0.2, y: Math.min(V.body.dims.headY * 0.8, Math.max(0.62, V.headPos.y * 0.9)), dist: 3.2 * this.scene.views[win].body.dims.headY / 1.5, yaw: f.facing * 18, pitch: -2, roll: 0, fov: 32 }, 4);
       if (o.foe && !this.ended) { const l = win === 0 ? pickOne(o.foe.lose) : pickOne(o.foe.win); h.say(1, t(l), 4); audio.voice(o.foe.voice, win === 0 ? 'hurt_light' : 'laugh'); }
     }
     if (!this.ended && (this.koT > (o.foe ? 6.4 : 4) || (this.skipAt && this.koT > 2))) { this.ended = true; h.hush(); h.el.classList.add('done'); o.onEnd(w, this); }

@@ -195,9 +195,12 @@ const win4: Clip = { id: 'win.4', loop: true, len: 96, face: 'grin', keys: [    
   { t: 0.72, p: spr(70) },
   { t: 0.92, p: { ...spr(-56), roll: 4 }, e: 'io' },                           // sweeps back
   ] };
-const ang = (k: number): P => ({ ...DOWN, hnod: -20, hturn: 60, lx: -0.24, ly: 1.0 + k * 0.9, lz: -0.6, lp: 90 + k * 60, rx: -0.24, ry: 0.96 + k * 0.9, rz: 0.7, rp: 90 + k * 60, bz: k * 0.06 });
-const win5: Clip = { id: 'win.5', loop: true, len: 84, face: 'grin', keys: [       // snow angel
-  { t: 0, p: ang(0) }, { t: 0.25, p: ang(1), e: 'io' }, { t: 0.5, p: ang(0), e: 'io' }, { t: 0.75, p: ang(1), e: 'io' }, { t: 1, p: ang(0), e: 'io' } ] };
+// lies on his side like on a fur in front of the fireplace, head on one hand, and beckons with the weapon
+const lounge: P = { flip: 80, y: -0.5, twist: -90, lean: 0, crouch: 0, hturn: 88, htilt: 44, hx: 0.06, hy: 0.02, lx: 0.3, ly: 1.46, lz: 0.02, lp: 90, rx: -0.34, ry: 0.62, rz: 0.2, rp: -90, rw: 20 };
+const win5: Clip = { id: 'win.5', loop: true, len: 120, face: [[0, 'smug'], [0.45, 'grin'], [0.85, 'smug']], keys: [
+  { t: 0, p: lounge }, { t: 0.18, p: { ...lounge, bx: 0.05, mx: -0.04, htilt: 52 }, e: 'io' }, { t: 0.34, p: { ...lounge, bx: -0.03, mx: 0.03 }, e: 'io' },
+  { t: 0.5, p: { ...lounge, rx: -0.6, ry: 1.0, rz: 0.4, rp: 150, hnod: -8 }, e: 'io' }, { t: 0.6, p: { ...lounge, rx: -0.52, ry: 1.16, rz: 0.4, rp: 60, hnod: 6 }, e: 'io' },
+  { t: 0.7, p: { ...lounge, rx: -0.6, ry: 1.0, rz: 0.4, rp: 150, hnod: -8 }, e: 'io' }, { t: 0.8, p: { ...lounge, rx: -0.52, ry: 1.16, rz: 0.4, rp: 60, hnod: 6 }, e: 'io' }, { t: 1, p: lounge, e: 'io' } ] };
 
 // ================= intros (loops) =================
 const cup: P = { lean: 18, crouch: 0.4, twist: -30, hnod: 16, lx: 0.5, ly: 1.1, lz: -0.2, lp: 90, rx: 0.3, ry: 0.84, rz: 0.4, rp: -40 };

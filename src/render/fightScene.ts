@@ -178,7 +178,10 @@ export class FightScene {
     for (const [uid, l] of this.beams) if (!live.has(uid)) { l.stop(); this.beams.delete(uid); }
   }
 
+  private tidy = 1;
   private snow(w: World, dt: number) {
+    // after the fight the heaps sink into the floor: nothing may stand in front of the winner
+    this.tidy = (w.phase === 'ko' || w.phase === 'over') && w.phaseT > 60 ? Math.max(0, this.tidy - dt * 2) : 1;
     const live = new Set<number>();
     if (this.inCine) { for (const v of this.piles.values()) v.mesh.visible = v.fly.visible = false; return; }
     for (const p of w.piles) {
@@ -186,8 +189,8 @@ export class FightScene {
       const k = Math.min(1, p.t / SNOW.fly), end = Math.min(1, (SNOW.life - p.t) / 90), r = 0.15 + Math.sqrt(p.amt) * 0.0082;
       v.r += (r - v.r) * Math.min(1, dt * 10);
       const grow = k < 1 ? 0 : Math.min(1, (p.t - SNOW.fly + 2) / 7), pop = k < 1 ? 0 : 1 + Math.sin(Math.min(1, (p.t - SNOW.fly) / 10) * Math.PI) * 0.25;
-      const blink = end < 1 && p.t % 12 < 5 ? 0.82 : 1;
-      v.mesh.visible = grow > 0; v.mesh.position.set(p.x, 0, 0.1); v.mesh.scale.set(v.r * grow * end * blink * 1.25, v.r * grow * end * pop * 0.9, v.r * grow * end * blink);
+      const blink = (end < 1 && p.t % 12 < 5 ? 0.82 : 1) * this.tidy;
+      v.mesh.visible = grow > 0 && this.tidy > 0.01; v.mesh.position.set(p.x, 0, 0.1); v.mesh.scale.set(v.r * grow * end * blink * 1.25, v.r * grow * end * pop * 0.9, v.r * grow * end * blink);
       v.fly.visible = k < 1; if (k < 1) { v.fly.position.set(v.fromX + (p.x - v.fromX) * k, v.fromY + (0.1 - v.fromY) * k + 4 * 0.75 * k * (1 - k), 0.1); v.fly.rotation.z -= dt * 12; v.fly.scale.setScalar(v.r * 0.42); }
     }
     for (const [uid, v] of this.piles) if (!live.has(uid)) { v.mesh.removeFromParent(); v.fly.removeFromParent(); this.piles.delete(uid); }
