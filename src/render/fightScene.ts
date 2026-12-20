@@ -354,7 +354,7 @@ export class FightScene {
     for (const q of this.projs.values()) { q.m.object.removeFromParent(); q.m.dispose?.(); } this.projs.clear();
     for (const v of this.piles.values()) { v.mesh.removeFromParent(); v.fly.removeFromParent(); } this.piles.clear();
     for (const m of this.haz.values()) m.removeFromParent(); this.haz.clear();
-    this.views?.forEach((v) => v.dispose()); this.vfx.clear(); this.darkWant = this.dark = 0;
+    this.views?.forEach((v) => v.dispose()); this.vfx.clear(); (this.vfx as VfxSystem & { dispose?(): void }).dispose?.(); this.darkWant = this.dark = 0;
     if (this.stage) { this.stage.group.removeFromParent(); this.stage.key.target.removeFromParent(); this.stage.dispose(); }
     const fx = this.pipeline.fx; fx.flash = fx.impact = fx.chroma = fx.radial = fx.heat = 0; audio.stopLoops();
   }

@@ -148,6 +148,8 @@ export interface PartModel {
   hidesBall?: boolean;
   hidesNose?: boolean;
   update?(s: PartState): void;
+  /** frees geometry and materials; called when the part is taken off for good */
+  dispose?(): void;
 }
 
 // ---------------------------------------------------------------------------------------------- stages

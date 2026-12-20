@@ -5,8 +5,8 @@ import { div, h } from '../dom.ts';
 export function creditsScreen(): Screen {
   const L: [string, string][] = [
     [t(tr('Idea, direction, final say', 'Idee, Leitung, letztes Wort')), t(tr('A human (real one)', 'Ein Mensch (echt)'))],
-    [t(tr('Programming, fighting system, balancing, jokes', 'Programm, Kampfsystem, Balancing, Witze')), 'Claude Opus 5.5 (AI / KI)'],
-    [t(tr('Models, animation, effects, interface, music, sounds, voices', 'Modelle, Animation, Effekte, Oberfläche, Musik, Geräusche, Stimmen')), 'Claude Fable 5.2 (AI / KI)'],
+    [t(tr('Programming, fighting system, jokes, stages, bosses, music, sounds', 'Programm, Kampfsystem, Witze, Arenen, Bosse, Musik, Geräusche')), 'Claude Opus 5.5 (AI / KI)'],
+    [t(tr('Fighters, weapons, animation, effects, interface, impacts', 'Kämpfer, Waffen, Animation, Effekte, Oberfläche, Treffer')), 'Claude Fable 5.2 (AI / KI)'],
     [t(tr('Built with', 'Gebaut mit')), 'Three.js · PeerJS · Vite · TypeScript'], [t(tr('Fonts', 'Schriften')), 'Anton · Barlow Condensed · Sedgwick Ave Display (OFL)'],
     [t(tr('Made for', 'Gemacht für den')), 'WinterGenJam 2026'], [t(tr('Stunts', 'Stunts')), t(tr('The snowmen did them all themselves', 'Haben die Schneemänner alle selbst gemacht'))], [t(tr('Catering', 'Verpflegung')), t(tr('Salt-free', 'Salzfrei'))],
     [t(tr('Legal advice', 'Rechtsberatung')), t(tr('None. Obviously.', 'Keine. Merkt man.'))],

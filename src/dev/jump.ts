@@ -22,14 +22,25 @@ import { wait } from '../ui/dom.ts';
 import { auto } from '../ui/players.ts';
 import { FightMode } from '../ui/fightMode.ts';
 
+/** the soak test goes shopping: looks at random shelves, buys something, wears something, and back into the arena */
+let shopping = 0;
+function errand(screen: string, log: string[]): boolean {
+  const all = (s: string) => [...document.querySelectorAll<HTMLElement>(s)], any = (l: HTMLElement[]) => l[Math.floor(Math.random() * l.length)];
+  if (screen.includes('result')) { any(all('.result .btn').slice(0, 2))?.click(); log.push('result: click'); return true; }
+  if (!screen.includes('shop')) return false;
+  if (++shopping % 9) { const x = shopping % 3 === 1 ? any(all('.ftab')) : any(all('.item')); x?.click(); log.push(`shop: ${x?.className.split(' ').slice(0, 2).join('.') ?? 'nothing'}`); return true; }
+  all('.shop .btn').find((b) => /arena/i.test(b.textContent ?? ''))?.click(); log.push('shop: to the arena'); return true;
+}
+
 export async function jump(go: string, q: URLSearchParams): Promise<void> {
   Object.assign(globalThis, { auto });
   if (q.has('lang')) save.settings.lang = q.get('lang') as 'en' | 'de'; if (q.has('coal')) save.coal = Number(q.get('coal')); if (q.has('free')) save.firstFree = true; if (q.has('beaten')) save.beaten = q.get('beaten')!.split(',');
   for (const kv of (q.get('wear') ?? '').split(',').filter(Boolean)) { const [k, v] = kv.split(':'); (save.loadout as unknown as Record<string, string>)[k] = v; }
+  if (q.has('diff')) save.settings.difficulty = Number(q.get('diff')) as typeof save.settings.difficulty;
   // soak test: ?go=arena&auto=0.9&speed=6 plays and clicks through everything by itself
   if (q.has('auto')) {
     auto.level = Number(q.get('auto')); auto.speed = Number(q.get('speed') ?? 1); let n = 0; const log: string[] = []; (globalThis as unknown as { __log: string[] }).__log = log;
-    setInterval(() => { if (app.busy) return; const m = app.mode; if (m instanceof FightMode) { if (m.run.speed !== auto.speed) m.run.speed = auto.speed; if (app.top === m.screen && m.w.phase === 'fight') return; } if (++n % 3 === 0) { log.push(`${app.top?.el.className} ${document.querySelector('.is-focus')?.textContent?.slice(0, 40) ?? ''}`); app.nav('ok'); } }, 250);
+    setInterval(() => { if (app.busy) return; const m = app.mode; if (m instanceof FightMode) { if (m.run.speed !== auto.speed) m.run.speed = auto.speed; if (app.top === m.screen && m.w.phase === 'fight') return; } if (++n % 3 === 0) { if (errand(app.top?.el.className ?? '', log)) return; log.push(`${app.top?.el.className} ${document.querySelector('.is-focus')?.textContent?.slice(0, 40) ?? ''}`); app.nav('ok'); } }, 250);
   }
   const sub = async (f: () => void) => { await app.go(() => menuScreen()); await wait(100); f(); };
   switch (go) {

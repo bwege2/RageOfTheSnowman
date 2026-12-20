@@ -90,9 +90,12 @@ export class FighterView {
     this.equip(d);
   }
 
+  /** frees the geometry and materials of the bolted-on parts */
+  private drop(): void { for (const p of Object.values(this.parts)) if (p.dispose) p.dispose(); else freeTree(p.object); this.parts = {}; }
+
   equip(d: FighterDef): void {
     for (const f of this.detach) f();
-    this.detach = []; this.parts = {};
+    this.drop(); this.detach = [];
     const ctx = this.ctx, l = d.loadout;
     const put = (slot: 'armL' | 'armR' | 'head' | 'base' | 'back' | 'hat', p: PartModel | null) => { if (!p) return; this.parts[slot] = p; this.detach.push(attachPart(this.body, slot, p)); };
     if (d.boss) { put('armL', buildBossArm(ctx, d.boss, 'L')); put('armR', buildBossArm(ctx, d.boss, 'R')); }
@@ -320,8 +323,15 @@ export class FighterView {
 
   dispose(): void {
     for (const f of this.detach) f();
-    this.body?.dispose(); this.giant?.dispose?.(); this.trailL.clear(); this.trailR.clear();
+    this.drop(); this.body?.dispose(); this.giant?.dispose?.(); (this.shadow.material as THREE.Material).dispose(); this.shadow.geometry.dispose(); for (const t of [this.trailL, this.trailR]) { t.clear(); freeTree(t.object); }
     this.group.removeFromParent();
   }
+}
+/** gives back everything on the graphics card that hangs below an object (shared things are simply uploaded again) */
+export function freeTree(root: THREE.Object3D): void {
+  root.traverse((o) => {
+    const m = o as THREE.Mesh; m.geometry?.dispose();
+    for (const x of Array.isArray(m.material) ? m.material : m.material ? [m.material] : []) { for (const v of Object.values(x)) if ((v as THREE.Texture | null)?.isTexture) (v as THREE.Texture).dispose(); x.dispose(); }
+  });
 }
 const hilt = new THREE.Vector3(), tmp = new THREE.Vector3();
