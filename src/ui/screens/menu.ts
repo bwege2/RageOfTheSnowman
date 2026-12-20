@@ -52,10 +52,12 @@ function firstScreen(show: Show): Screen {
 }
 export async function menuScreen(): Promise<Screen> { const show = await backdrop(); app.setMode(show); void audio.music('title'); return menu(show); }
 
+/** writes the difficulty into the main menu that is open now */
+let repaint = (): void => {};
 function menu(show: Show): Screen {
   show.actor(0, { x: 1.5, z: 0.5, facing: -1 }); show.actor(1, { x: -2.6, z: -2.2, facing: 1 }); show.shot({ x: 0.2, y: 1.05, dist: 5.2, yaw: 14, pitch: 3 }, 2.5);
-  const tag = h('em', { class: 'lvl-tag' }), paint = () => tag.replaceChildren(level(save.settings.difficulty, 3, DIFFICULTY[save.settings.difficulty])); paint();
-  const options = () => { const o = optionsScreen(() => { app.close(s); app.open(menu(show)); }); o.closed = paint; app.push(o); };
+  const tag = h('em', { class: 'lvl-tag' }), paint = () => tag.replaceChildren(level(save.settings.difficulty, 3, DIFFICULTY[save.settings.difficulty])); paint(); repaint = paint;
+  const options = () => { let under: Screen = s; const o = optionsScreen(() => { const n = menu(show); app.swap(under, n); under = n; }); o.closed = () => repaint(); app.push(o); };
   const entry = (n: string, sub: Child, ic: string, f: () => void, first = false) => h('button', { class: `entry${first ? ' is-first' : ''}`, click: () => { audio.sfx('ui_select'); f(); } }, h('i', { class: 'ic', html: icon(ic) }), h('span', null, n), h('small', null, sub));
   const s: Screen = {
     el: div('scr main', div('main-l', logo(), div('menu',

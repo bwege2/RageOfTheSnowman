@@ -138,6 +138,14 @@ class App {
   private remember = new Map<Screen, HTMLElement>();
   /** opens a screen and comes back to the same button afterwards */
   push(s: Screen): void { const t = this.top; if (t && this.focus.cur) this.remember.set(t, this.focus.cur); this.open(s); }
+  /** puts a fresh copy in the place of a screen, also of one that lies under others (after a change of the language) */
+  swap(old: Screen, now: Screen): void {
+    const i = this.stack.indexOf(old); if (i < 0) return;
+    const all = (s: Screen) => [...s.el.querySelectorAll<HTMLElement>('.f')], r = this.remember.get(old), f = r && all(now)[all(old).indexOf(r)];
+    this.remember.delete(old); if (f) this.remember.set(now, f);
+    now.el.classList.toggle('is-under', i < this.stack.length - 1); old.closed?.(); old.el.replaceWith(now.el); this.stack[i] = now;
+    if (this.top === now) this.focus.attach(now.el, f ?? now.first);
+  }
   private clear(): void { for (const x of this.stack.splice(0)) { x.closed?.(); x.el.remove(); } this.remember.clear(); this.focus.attach(null); }
 
   /** replaces everything behind a wall of snow */

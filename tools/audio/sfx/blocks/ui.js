@@ -63,7 +63,7 @@ function uiPage(r, v) {
 /** K-weighted loudness of the menu: small things small, but not lost under the music */
 const LOUD = { ui_move: -27, ui_select: -23.5, ui_back: -25, ui_deny: -22, ui_buy: -21, ui_equip: -21, ui_coal: -24, ui_tick: -31, ui_perk: -20.5, ui_unlock: -19, ui_start: -13, ui_page: -25 };
 const raw = {
-  ui_move: { n: 3, gain: 1, pitch: 0.05, make: uiMove },
+  ui_move: { n: 3, gain: 0.85, pitch: 0.05, make: uiMove },
   ui_select: { n: 1, gain: 1, pitch: 0.02, make: uiSelect },
   ui_back: { n: 1, gain: 1, pitch: 0.02, make: uiBack },
   ui_deny: { n: 1, gain: 1, pitch: 0.02, make: uiDeny },
