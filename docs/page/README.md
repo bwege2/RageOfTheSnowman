@@ -2,6 +2,7 @@
 
 | File | What it shows |
 |---|---|
+| `description.html` | the text of the page, to paste into the HTML view of the editor |
 | `cover.png` | 630 x 500, posed scene: `/dev/poster.html?pose=cover` at 1260 x 1000, then halved |
 | `screenshot-1.jpg` | front yard, baseball bat against Delivery Dennis |
 | `screenshot-2.jpg` | Christmas market, a whole Christmas tree against the unemployed Easter Bunny |
