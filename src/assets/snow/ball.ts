@@ -295,7 +295,7 @@ export function sph(az: number, el: number, out: THREE.Vector3): THREE.Vector3 {
 export class ShellBuilder {
   private readonly ball: SnowBall;
   private dirs: number[] = []; private offs: number[] = []; private idx: number[] = [];
-  private col: number[] = []; private pbr: number[] = []; private uv: number[] = [];
+  private col: number[] = []; private pbr: number[] = []; private uv: number[] = []; private uvF: number[] = [];
   private readonly v: ShellVertex = { dir: new THREE.Vector3(), h: 0, color: new THREE.Color(), rough: 0.8, metal: 0, glow: 0 };
 
   constructor(ball: SnowBall) { this.ball = ball; }
@@ -319,7 +319,9 @@ export class ShellBuilder {
       this.offs.push(edge ? -tuck : v.h);
       this.col.push(v.color.r, v.color.g, v.color.b);
       this.pbr.push(v.rough, v.metal, v.glow);
-      if (rect) this.uv.push((rect[0] + cu * rect[2]) / 512, 1 - (rect[1] + (1 - cv) * rect[3]) / 512); else this.uv.push(0.004, 0.996);
+      const tv = rect ? 1 - (rect[1] + (1 - cv) * rect[3]) / 512 : 0.996;
+      this.uv.push(rect ? (rect[0] + cu * rect[2]) / 512 : 0.004, tv);
+      this.uvF.push(rect ? (rect[0] + (1 - cu) * rect[2]) / 512 : 0.004, tv);
     }
     for (let j = 0; j < rows - 1; j++) for (let i = 0; i < (wrap ? cols : cols - 1); i++) {
       const a = base + j * cols + i, b = base + j * cols + ((i + 1) % cols), c = a + cols, d = b + cols;
@@ -341,6 +343,7 @@ export class ShellBuilder {
     g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(this.col), 3));
     g.setAttribute('aPbr', new THREE.BufferAttribute(new Float32Array(this.pbr), 3));
     g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(this.uv), 2));
+    g.setAttribute('uvFlip', new THREE.BufferAttribute(new Float32Array(this.uvF), 2));
     this.ball.addShell(n, this.dirs, this.offs, this.idx, g);
     this.ball.rebuild();
     return g;

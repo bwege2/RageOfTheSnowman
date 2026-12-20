@@ -90,7 +90,8 @@ export class FighterView {
     if (d.boss) { put('armL', buildBossArm(ctx, d.boss, 'L')); put('armR', buildBossArm(ctx, d.boss, 'R')); }
     else {
       put('armL', buildArm(ctx, l.armL)); put('armR', buildArm(ctx, l.armR)); put('head', buildHeadPart(ctx, l.head)); put('base', buildBase(ctx, l.base)); put('back', buildBack(ctx, l.back));
-      if (l.hat !== 'none') put('hat', buildHat(ctx, l.hat as HatId));
+      // a pot covers the skull, there is no room for a hat
+      if (l.hat !== 'none' && l.head !== 'pot') put('hat', buildHat(ctx, l.hat as HatId));
     }
     this.body.root.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.frustumCulled = false; } });
   }

@@ -112,7 +112,7 @@ export function buildSnowman(ctx: BuildCtx, opts: SnowmanOptions = {}): BodyMode
   let scarf: Scarf | null = null;
   if (spec.scarf !== false) {
     const dh = full.headY - full.midY, ny = (dh * dh + R0.mid * R0.mid - R0.head * R0.head) / (2 * dh), nr = Math.sqrt(Math.max(R0.mid * R0.mid - ny * ny, 0.01));
-    scarf = new Scarf(inner.mid, root, toy, toy2, ctx.accent, R0.mid * Math.max(...(spec.stretch?.mid ?? [1])), ny - 0.035, Math.max(nr + 0.04, R0.head * 0.8));
+    scarf = new Scarf(inner.mid, root, toy, toy2, ctx.accent, R0.mid * Math.max(...(spec.stretch?.mid ?? [1])), ny - 0.05, Math.max(nr + 0.046, R0.head * 0.82));
     inner.mid.add(scarf.wrap);
     root.add(scarf.tails);
   }

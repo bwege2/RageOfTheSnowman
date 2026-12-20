@@ -96,6 +96,8 @@ function pack(defs: (FaceDef | undefined)[]): Float32Array {
 
 interface Range { v0: number; vn: number; i0: number; in: number }
 const D2R = Math.PI / 180;
+/** where the features sit on the head (degrees). Low enough that a helmet down to the brows leaves the eyes free. */
+export const EYE_AZ = 38, EYE_EL = 13, MOUTH_EL = -28, NOSE_EL = -3;
 const EYE_R = 0.057, EYE_SEG = 20, EYE_RINGS = 5, PUP_SEG = 10;
 const MOUTH_COLS = 24, TEETH_U = [-0.8, -0.56, -0.33, -0.1, 0.13, 0.36, 0.6, 0.8], TEETH_L = [-0.7, -0.44, -0.2, 0.04, 0.3, 0.52, 0.72];
 const MISSING_U = 5; // the gap that tells his story
@@ -141,8 +143,8 @@ export class FaceRig {
   constructor(ctx: BuildCtx, radius: number, style: FaceStyle = {}, seed = 1) {
     this.R = radius; this.style = style;
     this.eyes = style.eyes ?? [
-      { az: -38, el: 20, size: 1, side: 0, brow: true },
-      { az: 38, el: 20, size: 1, side: 1, brow: true },
+      { az: -EYE_AZ, el: EYE_EL, size: 1, side: 0, brow: true },
+      { az: EYE_AZ, el: EYE_EL, size: 1, side: 1, brow: true },
     ];
     this.presets = {} as Record<Face, Float32Array>;
     for (const f of Object.keys(FACES) as Face[]) this.presets[f] = pack([FACES[f], style.all, style.faces?.[f]]);
@@ -329,8 +331,8 @@ export class FaceRig {
     const noseS = (this.noseOn ? 1 : 0) * (st.noseScale ?? 1);
     if (noseS > 0) {
       const wig = shake ? Math.sin(time * 43) * 0.0012 * shake : 0;
-      sph(st.noseAz ?? 0, st.noseEl ?? 2, _v);
-      frame(st.noseAz ?? 0, (st.noseEl ?? 2) + 6, 0);
+      sph(st.noseAz ?? 0, st.noseEl ?? NOSE_EL, _v);
+      frame(st.noseAz ?? 0, (st.noseEl ?? NOSE_EL) + 6, 0);
       this.rigid(this.rNose, _v.x * (R - 0.03), _v.y * (R - 0.03) + wig, _v.z * (R - 0.03), noseS);
     } else this.hide(this.rNose);
     if (this.rNose2) {
@@ -370,7 +372,7 @@ export class FaceRig {
 
   private writeMouth(): void {
     const c = this.cur, R = this.R, P = this.pos, time = this.time, st = this.style;
-    const ms = st.mouthScale ?? 1, el0 = (st.mouthEl ?? -24) * D2R;
+    const ms = st.mouthScale ?? 1, el0 = (st.mouthEl ?? MOUTH_EL) * D2R;
     const W = c[O_M] * 50 * D2R * ms, tu = c[O_M + 6], tl = c[O_M + 7], shift = c[O_M + 10] * D2R;
     const anim = this.face === 'dizzy' ? time * 5 : this.face === 'pain' ? time * 21 : this.face === 'effort' ? time * 33 : this.face === 'sad' ? time * 9 : 0;
     const lipW = st.lips ? 0.012 : 0.0, lipH = st.lips ? 0.005 : 0.0005;

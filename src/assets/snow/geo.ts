@@ -3,12 +3,13 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { BuildCtx } from '../contracts.ts';
-import { patchFx } from '../mat.ts';
+import { mirrorText, patchFx } from '../mat.ts';
 
 export type Col = THREE.ColorRepresentation;
 export interface Paint { rough?: number; metal?: number; glow?: number }
 export type G = THREE.BufferGeometry;
 
+const KEEP = ['position', 'normal', 'uv', 'uvFlip', 'color', 'aPbr'];
 const _c = new THREE.Color(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
 const _p = new THREE.Vector3(), _s = new THREE.Vector3();
 
@@ -18,7 +19,8 @@ export function paint(g: G, color: Col, p: Paint = {}): G {
   if (!g.index) { const idx = new Uint32Array(n); for (let i = 0; i < n; i++) idx[i] = i; g.setIndex(new THREE.BufferAttribute(idx, 1)); }
   if (!g.attributes.normal) g.computeVertexNormals();
   if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
-  for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color', 'aPbr'].includes(k)) g.deleteAttribute(k);
+  for (const k of Object.keys(g.attributes)) if (!KEEP.includes(k)) g.deleteAttribute(k);
+  if (!g.attributes.uvFlip) g.setAttribute('uvFlip', g.attributes.uv.clone());
   _c.set(color);
   const col = new Float32Array(n * 3), pbr = new Float32Array(n * 3);
   const r = p.rough ?? 0.7, m = p.metal ?? 0, gl = p.glow ?? 0;
@@ -32,13 +34,19 @@ export function paint(g: G, color: Col, p: Paint = {}): G {
 /** Untextured parts sample this corner of an atlas (keep the top-left 8 px of every atlas white). */
 export function noUv(g: G): G {
   const uv = g.attributes.uv as THREE.BufferAttribute;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.004, 0.996);
+  const fl = g.attributes.uvFlip as THREE.BufferAttribute | undefined;
+  for (let i = 0; i < uv.count; i++) { uv.setXY(i, 0.004, 0.996); fl?.setXY(i, 0.004, 0.996); }
   return g;
 }
 /** Map the existing 0..1 uv into a rectangle of an atlas given in pixels from the top-left corner. */
 export function uvRect(g: G, x: number, y: number, w: number, h: number, size = 512): G {
   const uv = g.attributes.uv as THREE.BufferAttribute;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, (x + uv.getX(i) * w) / size, 1 - (y + (1 - uv.getY(i)) * h) / size);
+  if (!g.attributes.uvFlip) g.setAttribute('uvFlip', uv.clone());
+  const fl = g.attributes.uvFlip as THREE.BufferAttribute;
+  for (let i = 0; i < uv.count; i++) {
+    const u = uv.getX(i), v = 1 - (y + (1 - uv.getY(i)) * h) / size;
+    uv.setXY(i, (x + u * w) / size, v); fl.setXY(i, (x + (1 - u) * w) / size, v); // uvFlip: mirrored inside the rectangle
+  }
   g.userData.uv = true;
   return g;
 }
@@ -84,7 +92,8 @@ function norm(g: G): G {
   if (!g.index) { const idx = new Uint32Array(n); for (let i = 0; i < n; i++) idx[i] = i; g.setIndex(new THREE.BufferAttribute(idx, 1)); }
   if (!g.attributes.normal) g.computeVertexNormals();
   if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
-  for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color', 'aPbr'].includes(k)) g.deleteAttribute(k);
+  for (const k of Object.keys(g.attributes)) if (!KEEP.includes(k)) g.deleteAttribute(k);
+  if (!g.attributes.uvFlip) g.setAttribute('uvFlip', g.attributes.uv.clone());
   g.morphAttributes = {};
   return g;
 }
@@ -262,6 +271,7 @@ export function toyMat(ctx: BuildCtx, o: ToyOpts = {}): THREE.MeshStandardMateri
   const pupil = o.pupil;
   return patchFx(m, ctx.fx, o.rim ?? 1, (s) => {
     if (pupil) s.uniforms.uPupil = pupil;
+    if (o.map) mirrorText(s, 'attr');
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 aPbr; varying vec3 vPbr;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPbr = aPbr;');
@@ -280,7 +290,7 @@ export function toyMat(ctx: BuildCtx, o: ToyOpts = {}): THREE.MeshStandardMateri
   totalEmissiveRadiance += hot * g * uRage * 3.2 * flick * (1.0 - step(0.75, g) * 0.5);
 }`
         : '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vPbr.z;');
-  }, `toy${o.rageGlow ? 'R' : ''}${pupil ? 'P' : ''}`);
+  }, `toy${o.rageGlow ? 'R' : ''}${pupil ? 'P' : ''}${o.map ? 'M' : ''}`);
 }
 
 /** Recompute smooth normals of an indexed geometry without allocating. `acc` must hold 3 floats per vertex. */

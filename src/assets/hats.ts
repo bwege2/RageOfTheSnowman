@@ -5,6 +5,7 @@ import type { BuildCtx, HatId, PartModel, PartState } from './contracts.ts';
 import { canvasTex, mat } from './mat.ts';
 import { blob, facet, lathe, limb, merge, paint, plate, rbox, slab, tint, toyMat, tr, warp, type G } from './snow/geo.ts';
 
+const D = Math.PI / 180;
 const HR = 0.25;
 /** height (negative) at which the head has radius r: where a rim of that radius comes to rest */
 const seat = (r: number) => Math.sqrt(HR * HR - r * r) - HR;
@@ -15,7 +16,7 @@ const C = (h: number) => new THREE.Color(h);
 interface Hat { geos: G[]; extra?: THREE.Object3D[]; update?: (s: PartState, o: THREE.Group) => void; tilt?: [number, number, number] }
 
 function label(ctx: BuildCtx, w: number, h: number, draw: (g: CanvasRenderingContext2D) => void): THREE.MeshStandardMaterial {
-  return mat(ctx, { map: canvasTex(w, h, (g) => draw(g)), rough: 0.7, side: THREE.DoubleSide });
+  return mat(ctx, { map: canvasTex(w, h, (g) => draw(g)), rough: 0.7, side: THREE.DoubleSide, mirrorText: 'flip' });
 }
 
 const HATS: Record<Exclude<HatId, 'none'>, (ctx: BuildCtx) => Hat> = {
@@ -95,12 +96,20 @@ const HATS: Record<Exclude<HatId, 'none'>, (ctx: BuildCtx) => Hat> = {
     const dome = tint(paint(cap(0.272, 62, 24), 0x6e3d1e, { rough: 0.7 }), (x, y, z, c) => { c.multiplyScalar(0.85 + 0.15 * Math.sin(x * 60 + z * 50 + y * 30)); });
     const top = paint(tr(blob(0.032, 1), 0, 0.02, 0, 0, 0, 0, 1, 0.5, 1), 0x4a2c1a, { rough: 0.9 });
     // fur flap folded up at the front, ear flaps hanging down, neck flap at the back
+    // ear flaps get round corners: the further down, the narrower
+    const ear = (s2: number) => fur(warp(plate(0.262, 0.062, s2 * 95 - 36, s2 * 95 + 36, -40, 18, 10, 9, -HR), (p) => {
+      const y = p.y + HR, r = Math.hypot(p.x, p.z), el = Math.atan2(y, r) / D, t = Math.min(Math.max((18 - el) / 58, 0), 1);
+      const az = Math.atan2(p.z, p.x) / D - s2 * 95, a2 = (s2 * 95 + az * (1 - 0.6 * t * t * t)) * D, bulge = 1 + 0.07 * Math.sin(t * Math.PI);
+      p.x = Math.cos(a2) * r * bulge; p.z = Math.sin(a2) * r * bulge;
+    }), 0.075);
     const furG = tint(paint(merge([
-      fur(plate(0.272, 0.05, -52, 52, 38, 60, 10, 4, -HR)),
-      fur(plate(0.258, 0.05, 62, 128, -52, 16, 8, 8, -HR)), fur(plate(0.258, 0.05, -128, -62, -52, 16, 8, 8, -HR)),
-      fur(plate(0.258, 0.05, 128, 232, -30, 16, 10, 6, -HR)),
-    ]), 0xa88e6c, { rough: 1 }), (x, y, z, c) => { c.multiplyScalar(0.6 + 0.5 * Math.abs(Math.sin(x * 140 + y * 90 + z * 110))); });
-    const strings = paint(merge([limb([[0.03, -0.44, 0.24], [0.05, -0.5, 0.25], [0.06, -0.56, 0.23]], 0.006, { radial: 4 }), limb([[0.03, -0.44, -0.24], [0.04, -0.5, -0.25], [0.05, -0.54, -0.24]], 0.006, { radial: 4 })]), 0x2a221d);
+      fur(plate(0.276, 0.06, -56, 56, 36, 62, 12, 5, -HR), 0.075), ear(1), ear(-1),
+      fur(plate(0.26, 0.055, 128, 232, -26, 18, 10, 6, -HR), 0.075),
+    ]), 0xb39a78, { rough: 1 }), (x, y, z, c) => { c.multiplyScalar(0.72 + 0.34 * Math.abs(Math.sin(x * 140 + y * 90 + z * 110))); });
+    const strings = paint(merge([
+      limb([[0.0, -0.43, 0.262], [0.02, -0.5, 0.27], [0.035, -0.555, 0.255]], 0.007, { radial: 4 }), tr(blob(0.02, 1), 0.035, -0.565, 0.255),
+      limb([[0.0, -0.43, -0.262], [0.015, -0.5, -0.27], [0.02, -0.54, -0.262]], 0.007, { radial: 4 }), tr(blob(0.02, 1), 0.02, -0.55, -0.262),
+    ]), 0x2a221d);
     // badge: a snowflake, because the star was taken
     const star: G[] = [];
     for (let i = 0; i < 3; i++) star.push(tr(rbox(0.014, 0.085, 0.014, 0.004), 0, 0, 0, i * 60, 0, 0));

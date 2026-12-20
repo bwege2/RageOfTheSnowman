@@ -79,3 +79,13 @@ v.run((dt, time) => {
   });
   return `${calls} calls / ${Math.round(tris)} tris / h=${(it.body.dims.headY + it.body.dims.headR).toFixed(3)}`;
 });
+// debug: names of meshes whose positions contain NaN
+(window as unknown as { __nan: () => unknown }).__nan = () => {
+  const out: string[] = [];
+  items.forEach((it, i) => it.body.root.traverse((o) => {
+    const p = (o as THREE.Mesh).geometry?.attributes.position; if (!p) return;
+    let n = 0; for (let k = 0; k < p.array.length; k++) if (Number.isNaN(p.array[k])) n++;
+    if (n) { let path = o.name || o.type, q = o.parent; while (q && q !== it.body.root) { path = (q.name || q.type) + '/' + path; q = q.parent; } out.push(`${i}:${path}:${n}/${p.array.length}`); }
+  }));
+  return out;
+};

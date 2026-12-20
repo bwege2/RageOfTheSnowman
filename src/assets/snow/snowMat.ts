@@ -24,7 +24,7 @@ export function snowUniforms(radius: number, seed: number): SnowUniforms {
     dirt: { value: 0 }, wear: { value: 0 },
     seed: { value: new THREE.Vector3(seed * 1.37 % 17, seed * 2.11 % 13, seed * 0.73 % 19) },
     crack: { value: 1.75 / radius }, gloss: { value: 0 },
-    dirtColor: { value: new THREE.Color(0x5d4a3a) },
+    dirtColor: { value: new THREE.Color(0x6e553c) },
   };
 }
 
@@ -69,7 +69,7 @@ float snCrack(vec3 x) {
 vec4 snGlint(vec3 p, float density) {
   vec3 c = floor(p), h = snHash3(c);
   vec3 f = fract(p) - 0.5 - (h - 0.5) * 0.55;
-  float m = smoothstep(0.22, 0.04, length(f)) * step(1.0 - density, h.x * 0.5 + h.z * 0.5);
+  float m = (1.0 - smoothstep(0.04, 0.22, length(f))) * step(1.0 - density, h.x * 0.5 + h.z * 0.5);
   return vec4(m, snHash3(c + 31.7) * 2.0 - 1.0);
 }`;
 
@@ -87,14 +87,17 @@ float snDent = clamp(vDent, 0.0, 1.0);
 float snCav = (1.0 - snN1.x) * 0.5 + (1.0 - snN2.x) * 0.3 * snFade2;
 diffuseColor.rgb *= mix(vec3(1.0), vec3(0.80, 0.88, 0.98), snCav * snSoft * 0.85);
 diffuseColor.rgb *= mix(vec3(1.0), vec3(0.50, 0.66, 0.93), snDent * 0.85);
-// dirt: patches first, then everything; craters and cavities catch it first
-float snDirtN = snN0.x * 0.62 + snN1.x * 0.26 + snN2.x * 0.12 * snFade2;
-float snDirt = smoothstep(1.0 - uSnowDirt * 0.95, 1.22 - uSnowDirt * 0.95, snDirtN + snDent * 0.35 * uSnowDirt + snCav * 0.12);
-diffuseColor.rgb = mix(diffuseColor.rgb, uSnowDirtCol * (0.75 + snN2.x * 0.5), snDirt * (0.42 + 0.3 * uSnowDirt));
-diffuseColor.rgb *= 1.0 - uSnowDirt * 0.16;
-// grit: tiny dark specks
-float snGrit = step(1.0 - 0.012 - 0.06 * uSnowDirt, snHash(floor(snP * 190.0))) * snFade2 * smoothstep(0.02, 0.2, uSnowDirt + snDent);
-diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.06, 0.05, 0.05), snGrit * 0.8);
+// dirt: brown slush stains in patches first, then everywhere; craters and cavities catch it first
+float snDirtN = snN0.x * 0.58 + snN1.x * 0.3 + snN2.x * 0.12 * snFade2;
+float snDirt = smoothstep(1.0 - uSnowDirt * 0.95, 1.2 - uSnowDirt * 0.95, snDirtN + snDent * 0.35 * uSnowDirt + snCav * 0.12);
+vec3 snStain = mix(uSnowDirtCol * 1.25, uSnowDirtCol * vec3(0.7, 0.7, 0.78), snN1.x);
+diffuseColor.rgb = mix(diffuseColor.rgb, snStain * (0.9 + snN2.x * 0.4), snDirt * (0.34 + 0.34 * uSnowDirt));
+diffuseColor.rgb *= 1.0 - uSnowDirt * 0.12;
+// grit: a few dark bits of gravel and coal dust, irregular, mostly inside the stains
+vec3 snGc = floor(snP * 120.0), snGh = snHash3(snGc);
+float snGrit = (1.0 - smoothstep(0.12, 0.34, length(fract(snP * 120.0) - 0.5 - (snGh - 0.5) * 0.5) / (0.4 + snGh.y)))
+  * step(1.0 - 0.006 - 0.05 * uSnowDirt * (0.3 + snDirt), snGh.x) * snFade2 * smoothstep(0.02, 0.2, uSnowDirt + snDent);
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.07, 0.055, 0.05), snGrit * 0.85);
 // cracks
 float snCrackLine = 0.0, snCrackHalo = 0.0;
 float snCrackAmt = max(uSnowWear, uRage);

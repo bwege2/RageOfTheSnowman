@@ -73,7 +73,7 @@ export class Scarf {
     const knot = tint(paint(tr(blob(0.062, 2, 0.12, 3), kx * (neckR + 0.05), neckY - 0.012, kz * (neckR + 0.05), 0, -knotAz, 0, 0.85, 1.05, 1.1), cols[0], { rough: 0.95 }), (_x, y, _z, c) => { c.multiplyScalar(0.8 + 0.2 * Math.sin(y * 300)); });
     const g = merge([
       wrapGeo(neckY - 0.012, neckR, 0.058, 0.05, 1.0, cols, 0),
-      wrapGeo(neckY + 0.04, neckR - 0.028, 0.05, 0.042, 3.6, cols, 5),
+      wrapGeo(neckY + 0.026, neckR - 0.022, 0.05, 0.04, 3.6, cols, 5),
       knot,
     ]);
     this.wrap = new THREE.Mesh(g, mat);
@@ -143,7 +143,8 @@ export class Scarf {
       const p = t.p, q = t.q, seg = (t.len / SEG) * scale;
       _a.copy(t.anchor).applyMatrix4(mw);
       _b.copy(t.out).transformDirection(mw);
-      const jump = Math.hypot(p[0] - _a.x, p[1] - _a.y, p[2] - _a.z);
+      if (!(_a.x + _a.y + _a.z + _b.x + _b.z === _a.x + _a.y + _a.z + _b.x + _b.z)) return; // broken pose this frame: keep the last good shape
+      const jump = Math.hypot(p[0] - _a.x, p[1] - _a.y, p[2] - _a.z) + (p[SEG * 3] + p[SEG * 3 + 1] + p[SEG * 3 + 2]) * 0;
       if (!this.started || jump > 1.6 * scale || !(jump === jump)) {
         // (re)start hanging down
         for (let i = 0; i <= SEG; i++) {

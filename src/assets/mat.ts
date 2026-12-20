@@ -38,6 +38,8 @@ export interface MatOpts {
   side?: THREE.Side;
   /** 0..n, how strongly the rim light hits this material (1 = normal) */
   rim?: number;
+  /** keep text on `map` readable when the fighter is mirrored, see mirrorText() */
+  mirrorText?: 'flip' | 'attr';
 }
 
 /** Add rim light + hit flash to any MeshStandard/MeshPhysical material. */
@@ -64,6 +66,27 @@ uniform vec3 uFlashColor; uniform float uFlashAmount; uniform vec3 uRimColor; un
   return m;
 }
 
+/**
+ * Keeps text readable on a fighter that looks left (the body is mirrored with scale x = -1): the vertex shader swaps
+ * to mirrored texture coordinates when the model matrix flips handedness. 'flip' mirrors the whole texture (one label
+ * per texture). 'attr' reads them from the vertex attribute `uvFlip` (atlases: u mirrored inside the rectangle of the
+ * label, same as uv where there is no text). Use MatOpts.mirrorText, or call it from an `extra` hook of patchFx.
+ */
+export function mirrorText(s: THREE.WebGLProgramParametersWithUniforms, mode: 'flip' | 'attr'): void {
+  const src = mode === 'attr' ? 'uvFlip' : 'vec2(1.0 - uv.x, uv.y)';
+  s.vertexShader = s.vertexShader
+    .replace('#include <common>', `#include <common>${mode === 'attr' ? '\nattribute vec2 uvFlip;' : ''}`)
+    .replace('#include <uv_vertex>', `#include <uv_vertex>
+if (determinant(mat3(modelMatrix)) < 0.0) {
+#ifdef USE_MAP
+  vMapUv = (mapTransform * vec3(${src}, 1.0)).xy;
+#endif
+#ifdef USE_EMISSIVEMAP
+  vEmissiveMapUv = (emissiveMapTransform * vec3(${src}, 1.0)).xy;
+#endif
+}`);
+}
+
 export function mat(ctx: BuildCtx, o: MatOpts = {}): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({
     color: o.color ?? 0xffffff, roughness: o.rough ?? 0.65, metalness: o.metal ?? 0,
@@ -75,7 +98,8 @@ export function mat(ctx: BuildCtx, o: MatOpts = {}): THREE.MeshStandardMaterial 
   if (o.normalMap) m.normalMap = o.normalMap;
   if (o.roughnessMap) m.roughnessMap = o.roughnessMap;
   if (o.emissiveMap) m.emissiveMap = o.emissiveMap;
-  return patchFx(m, ctx.fx, o.rim ?? 1);
+  const mt = o.mirrorText;
+  return patchFx(m, ctx.fx, o.rim ?? 1, mt ? (s) => mirrorText(s, mt) : undefined, mt ?? '');
 }
 
 /** Canvas texture helper for labels, signs, screens. */

@@ -4,8 +4,9 @@ import * as THREE from 'three';
 import type { CostumeId, Segment } from './contracts.ts';
 import { rng } from './mat.ts';
 import { armGeos } from './snow/arms.ts';
+import { EYE_AZ, EYE_EL } from './snow/face.ts';
 import { sph, type ShellBuilder, type ShellVertex, type SnowBall } from './snow/ball.ts';
-import { blob, facet, lathe, limb, merge, paint, plate, rbox, slab, tint, tr, uvRect, warp, type G } from './snow/geo.ts';
+import { blob, lathe, limb, merge, paint, rbox, slab, tint, tr, uvRect, warp, type G } from './snow/geo.ts';
 import type { CostumeDef, Kit } from './snow/kit.ts';
 
 const D = Math.PI / 180;
@@ -151,10 +152,10 @@ const sloppy: CostumeDef = {
     handL: { fingers: 7, wild: true }, handR: { fingers: 7, wild: true },
     face: {
       eyes: [
-        { az: -33, el: 24, size: 0.92, side: 0, brow: true }, { az: 43, el: 15, size: 1.2, side: 1, brow: true, roll: -8 },
-        { az: 9, el: 49, size: 0.66, side: 1, brow: false, roll: 24 },
+        { az: -33, el: 18, size: 0.92, side: 0, brow: true }, { az: 43, el: 8, size: 1.2, side: 1, brow: true, roll: -8 },
+        { az: 9, el: 44, size: 0.66, side: 1, brow: false, roll: 24 },
       ],
-      skew: [10, 4, -7], nose2: true, pupil: 0x4fffe0, mouthScale: 1.12, noseAz: -6, noseEl: 6,
+      skew: [10, 4, -7], nose2: true, pupil: 0x4fffe0, mouthScale: 1.12, noseAz: -6, noseEl: 1,
       all: { e: { tilt: 0, top: 1.3 } },
       faces: {
         neutral: { e: { ps: 0.2, px: 0 }, eL: { px: 0.3, py: 0.2 }, bL: { a: -12, y: 0.02 }, bR: { a: 20, y: -0.006 }, m: { w: 1.22, curve: 0.95, open: 0.055, bias: 0.3, tu: 1, tl: 1, round: 0.45, shift: 6 } },
@@ -251,11 +252,12 @@ const klaus: CostumeDef = {
     const tubeG = uvRect(paint(tube, 0xffffff, { rough: 0.35 }), 330, 352, 170, 150);
     const capG = paint(tr(lathe([[0.022, 0], [0.03, 0.01], [0.03, 0.05], [0.014, 0.055], [0, 0.055]], 10), 0.15, 0, 0, 0, 0, -90), 0xe3000f, { rough: 0.4 });
     const blobG = paint(tr(blob(0.05, 2, 0.2, 2), 0.24, -0.04, 0, 0, 0, 0, 1.4, 0.5, 1), 0xf6f0d2, glueC);
-    k.add('base', [tr(paint(puddle, 0xf6f0d2, glueC), 0, floor, 0), tr(merge([tubeG, capG, blobG]), R * 1.05, floor + 0.075, R * 0.72, 0, 35, 0)], { map: tex });
+    // the puddle stays flat on the road while the ball rolls
+    upright(k, k.add('base', [tr(paint(puddle, 0xf6f0d2, glueC), 0, floor, 0), tr(merge([tubeG, capG, blobG]), R * 1.05, floor + 0.075, R * 0.72, 0, 35, 0)], { map: tex }));
     patch(k.shell('base'), 0, 360, -89, -30, 40, 5, (az, _el, o, _u, v) => {
-      const top = -52 + 13 * Math.sin(az * D * 3) + 8 * Math.sin(az * D * 8 + 1) + 6 * Math.sin(az * D * 13);
+      const top = -40 + 13 * Math.sin(az * D * 3) + 8 * Math.sin(az * D * 8 + 1) + 6 * Math.sin(az * D * 13);
       sph(az, lerp(-89, top, v), o.dir);
-      o.h = 0.014 + 0.012 * (1 - v); o.color.set(0xf6f0d2); o.rough = 0.22; o.glow = 0.14;
+      o.h = 0.014 + 0.012 * (1 - v); o.color.set(0xf6f0d2); o.rough = 0.22; o.glow = 0.28;
     });
     // beanie with a fold, knitted by his flat-share
     scalp(k, () => 42, (a, el, o, v) => {
@@ -335,7 +337,7 @@ const chad: CostumeDef = {
     armThick: 1.45, buttons: 0, leaf: false, snow: { color: 0xf2d6ba },
     face: {
       pupil: 0x8fe3ff, browThick: 1.5, browScale: 1.05, mouthScale: 1.22,
-      eyes: [{ az: -36, el: 24, size: 0.88, side: 0, brow: true }, { az: 36, el: 24, size: 0.88, side: 1, brow: true }],
+      eyes: [{ az: -36, el: 16, size: 0.88, side: 0, brow: true }, { az: 36, el: 16, size: 0.88, side: 1, brow: true }],
       faces: {
         neutral: { e: { top: 0.36, tilt: 0.3 }, b: { a: 16 }, m: { w: 1.0, curve: 0.8, open: 0.05, bias: 0.15, tu: 1, shift: 6 } },
         smug: { m: { w: 0.9, curve: 0.7, open: 0.03, tu: 1, bias: 0.15, skew: 0.5 } },
@@ -432,11 +434,11 @@ const harry: CostumeDef = {
     const R = k.dims.headR;
     const lensG: G[] = [], frame: G[] = [];
     for (const s of [1, -1]) {
-      lensG.push(on(rbox(0.145, 0.082, 0.014, 0.006), head, s * 38, 20, 0.05));
-      frame.push(limb([pt(head, s * 62, 22, 0.04), pt(head, s * 82, 21, 0.045), pt(head, s * 100, 18, 0.04)], 0.008, { radial: 4 }));
+      lensG.push(on(rbox(0.145, 0.082, 0.014, 0.006), head, s * EYE_AZ, EYE_EL, 0.05));
+      frame.push(limb([pt(head, s * 62, EYE_EL + 2, 0.04), pt(head, s * 82, EYE_EL + 2, 0.045), pt(head, s * 100, EYE_EL, 0.04)], 0.008, { radial: 4 }));
     }
     const bar: [number, number, number][] = [];
-    for (let a = -58; a <= 58; a += 14.5) bar.push([Math.cos(a * D) * Math.cos(29 * D) * (R + 0.056), Math.sin(29 * D) * (R + 0.056), Math.sin(a * D) * Math.cos(29 * D) * (R + 0.056)]);
+    for (let a = -58; a <= 58; a += 14.5) bar.push([Math.cos(a * D) * Math.cos((EYE_EL + 9) * D) * (R + 0.056), Math.sin((EYE_EL + 9) * D) * (R + 0.056), Math.sin(a * D) * Math.cos((EYE_EL + 9) * D) * (R + 0.056)]);
     frame.push(limb(bar, 0.011, { radial: 5, steps: 16 }));
     k.add('head', [paint(merge(lensG), 0xff1a1a, { rough: 0.12, glow: 3.2 }), paint(merge(frame), 0x0c0d12, { rough: 0.3 })]);
   },
@@ -502,11 +504,11 @@ const bernd: CostumeDef = {
     for (const s of [1, -1]) {
       const loop: [number, number, number][] = [];
       for (let i = 0; i < 12; i++) { const t = (i / 12) * Math.PI * 2, x = Math.cos(t), y = Math.sin(t), q = Math.max(Math.abs(x), Math.abs(y)); loop.push([(x / q) * 0.074 * (0.82 + 0.18 * q), (y / q) * 0.058 * (0.82 + 0.18 * q), 0]); }
-      fr.push(on(limb(loop, 0.0095, { radial: 5, steps: 36, closed: true }), head, s * 38, 19, 0.045));
-      fr.push(limb([pt(head, s * 57, 21, 0.04), pt(head, s * 80, 20, 0.03), pt(head, s * 98, 17, 0.02)], 0.007, { radial: 4 }));
+      fr.push(on(limb(loop, 0.0095, { radial: 5, steps: 36, closed: true }), head, s * EYE_AZ, EYE_EL - 1, 0.045));
+      fr.push(limb([pt(head, s * 57, EYE_EL + 1, 0.04), pt(head, s * 80, EYE_EL, 0.03), pt(head, s * 98, EYE_EL - 3, 0.02)], 0.007, { radial: 4 }));
     }
-    fr.push(limb([pt(head, -21, 22, 0.05), pt(head, 0, 25, 0.062), pt(head, 21, 22, 0.05)], 0.008, { radial: 5 }));
-    const stache = merge([on(tr(blob(0.042, 2, 0.1, 2), 0, 0, 0, 0, 0, 0, 1.7, 0.62, 0.55), head, 12, -10, 0.012, 14), on(tr(blob(0.042, 2, 0.1, 3), 0, 0, 0, 0, 0, 0, 1.7, 0.62, 0.55), head, -12, -10, 0.012, -14)]);
+    fr.push(limb([pt(head, -21, EYE_EL + 2, 0.05), pt(head, 0, EYE_EL + 5, 0.062), pt(head, 21, EYE_EL + 2, 0.05)], 0.008, { radial: 5 }));
+    const stache = merge([on(tr(blob(0.042, 2, 0.1, 2), 0, 0, 0, 0, 0, 0, 1.7, 0.62, 0.55), head, 12, -15, 0.012, 14), on(tr(blob(0.042, 2, 0.1, 3), 0, 0, 0, 0, 0, 0, 1.7, 0.62, 0.55), head, -12, -15, 0.012, -14)]);
     k.add('head', [paint(merge(fr), 0x15161c, { rough: 0.3 }), tint(paint(stache, hair, { rough: 0.7 }), (x, y, z, c) => { c.multiplyScalar(0.75 + 0.3 * Math.abs(Math.sin(z * 260 + y * 40 + x))); })]);
   },
 };

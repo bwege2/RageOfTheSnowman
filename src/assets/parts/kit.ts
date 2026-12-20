@@ -22,7 +22,8 @@ const DEFS: Record<string, MatOpts> = {
   chrome: { rough: 0.1, metal: 1 },
 };
 
-interface Buf { pos: number[]; nor: number[]; uv: number[]; col: number[]; idx: number[] }
+/** uvf: texture coordinates for a mirrored fighter, so that labels stay readable (see mirrorText in mat.ts) */
+interface Buf { pos: number[]; nor: number[]; uv: number[]; uvf: number[]; col: number[]; idx: number[] }
 interface Shared {
   ctx: BuildCtx;
   mats: Map<string, THREE.Material>;
@@ -62,9 +63,9 @@ export class Kit {
   /** Bake `geo` (it is disposed afterwards) into a bucket. A colour function gets position and normal in local space. */
   add(bucket: string, geo: THREE.BufferGeometry, col: Col = 0xffffff, m?: THREE.Matrix4): this {
     let b = this.bufs.get(bucket);
-    if (!b) this.bufs.set(bucket, (b = { pos: [], nor: [], uv: [], col: [], idx: [] }));
+    if (!b) this.bufs.set(bucket, (b = { pos: [], nor: [], uv: [], uvf: [], col: [], idx: [] }));
     if (!geo.attributes.normal) geo.computeVertexNormals();
-    const pos = geo.attributes.position, nor = geo.attributes.normal, uv = geo.attributes.uv;
+    const pos = geo.attributes.position, nor = geo.attributes.normal, uv = geo.attributes.uv, uvf = geo.attributes.uvFlip ?? uv;
     const base = b.pos.length / 3;
     if (m) NM.getNormalMatrix(m);
     const fixed = typeof col === 'function' ? null : C.set(col as THREE.ColorRepresentation).clone();
@@ -75,7 +76,7 @@ export class Kit {
       b.col.push(c.r, c.g, c.b);
       if (m) { P.applyMatrix4(m); N.applyMatrix3(NM).normalize(); }
       b.pos.push(P.x, P.y, P.z); b.nor.push(N.x, N.y, N.z);
-      if (uv) b.uv.push(uv.getX(i), uv.getY(i)); else b.uv.push(0, 0);
+      if (uv) { b.uv.push(uv.getX(i), uv.getY(i)); b.uvf.push(uvf.getX(i), uvf.getY(i)); } else { b.uv.push(0, 0); b.uvf.push(0, 0); }
     }
     const flip = m ? m.determinant() < 0 : false;
     const n = geo.index ? geo.index.count : pos.count;
@@ -100,7 +101,7 @@ export class Kit {
           .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance = vColor.rgb * uGlow;');
       }, 'glow');
     } else if (name === 'decal') {
-      const sm = mat(this.ctx, { map: this.atlas().tex, rough: 0.62, vertexColors: true });
+      const sm = mat(this.ctx, { map: this.atlas().tex, rough: 0.62, vertexColors: true, mirrorText: 'attr' });
       sm.alphaTest = 0.5; sm.polygonOffset = true; sm.polygonOffsetFactor = -2; sm.polygonOffsetUnits = -2;
       m = sm;
     } else {
@@ -135,6 +136,7 @@ export class Kit {
       g.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
       g.setAttribute('normal', new THREE.Float32BufferAttribute(b.nor, 3));
       g.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
+      if (name === 'decal') g.setAttribute('uvFlip', new THREE.Float32BufferAttribute(b.uvf, 2));
       g.setAttribute('color', new THREE.Float32BufferAttribute(b.col, 3));
       g.setIndex(b.pos.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(b.idx, 1) : new THREE.Uint16BufferAttribute(b.idx, 1));
       const material = this.mat(name);
@@ -217,7 +219,12 @@ export class Atlas {
   private remap(geo: THREE.BufferGeometry, r: Rect): THREE.BufferGeometry {
     const uv = geo.attributes.uv, s = this.size, e = 0.6;
     const u0 = (r.x + e) / s, u1 = (r.x + r.w - e) / s, v0 = 1 - (r.y + r.h - e) / s, v1 = 1 - (r.y + e) / s;
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, u0 + (u1 - u0) * uv.getX(i), v0 + (v1 - v0) * uv.getY(i));
+    const flip = new Float32Array(uv.count * 2);
+    for (let i = 0; i < uv.count; i++) {
+      const u = uv.getX(i), v = v0 + (v1 - v0) * uv.getY(i);
+      uv.setXY(i, u0 + (u1 - u0) * u, v); flip[i * 2] = u0 + (u1 - u0) * (1 - u); flip[i * 2 + 1] = v;
+    }
+    geo.setAttribute('uvFlip', new THREE.BufferAttribute(flip, 2));
     return geo;
   }
 
@@ -284,13 +291,13 @@ export function tinted(geo: THREE.BufferGeometry, col: number): THREE.BufferGeom
 
 /** Concatenate geometries (position, normal, uv, colour; white where a piece has none); inputs are disposed. */
 export function joinGeo(list: THREE.BufferGeometry[]): THREE.BufferGeometry {
-  const pos: number[] = [], nor: number[] = [], uv: number[] = [], col: number[] = [], idx: number[] = [];
+  const pos: number[] = [], nor: number[] = [], uv: number[] = [], uvf: number[] = [], col: number[] = [], idx: number[] = [], flips = list.some((g) => g.attributes.uvFlip);
   for (const g of list) {
     if (!g.attributes.normal) g.computeVertexNormals();
-    const base = pos.length / 3, p = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv, c = g.attributes.color;
+    const base = pos.length / 3, p = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv, uf = g.attributes.uvFlip ?? u, c = g.attributes.color;
     for (let i = 0; i < p.count; i++) {
       pos.push(p.getX(i), p.getY(i), p.getZ(i)); nor.push(n.getX(i), n.getY(i), n.getZ(i));
-      if (u) uv.push(u.getX(i), u.getY(i)); else uv.push(0, 0);
+      if (u) { uv.push(u.getX(i), u.getY(i)); uvf.push(uf.getX(i), uf.getY(i)); } else { uv.push(0, 0); uvf.push(0, 0); }
       if (c) col.push(c.getX(i), c.getY(i), c.getZ(i)); else col.push(1, 1, 1);
     }
     if (g.index) for (let i = 0; i < g.index.count; i++) idx.push(base + g.index.getX(i)); else for (let i = 0; i < p.count; i++) idx.push(base + i);
@@ -300,6 +307,7 @@ export function joinGeo(list: THREE.BufferGeometry[]): THREE.BufferGeometry {
   out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   out.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  if (flips) out.setAttribute('uvFlip', new THREE.Float32BufferAttribute(uvf, 2));
   out.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   out.setIndex(idx);
   return out;
