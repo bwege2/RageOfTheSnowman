@@ -36,12 +36,27 @@ for (const d of ['sfx', 'voice', 'ann']) {
   mkdirSync(join(OUT, d), { recursive: true });
   for (const f of readdirSync(join(OUT, d))) if (!wanted.has(`${d}/${f}`)) unlinkSync(join(OUT, d, f));
 }
-const run = ([wav, mp3]) => new Promise((res) => {
-  const p = spawn('nice', ['-n', '5', 'ffmpeg', '-y', '-v', 'error', '-i', wav, '-c:a', 'libmp3lame', '-q:a', '4', '-map_metadata', '-1', '-id3v2_version', '0', '-write_xing', '1', mp3], { stdio: 'inherit' });
-  p.on('exit', (c) => { if (c) { console.error('ffmpeg failed', wav); process.exitCode = 1; } res(); });
+const Q = { sfx: '5', voice: '6', ann: '5' }; // VBR quality per folder (smaller = better and bigger)
+const ff = (args) => new Promise((res) => {
+  const p = spawn('nice', ['-n', '10', 'ffmpeg', '-y', '-hide_banner', '-nostats', ...args], { stdio: ['ignore', 'ignore', 'pipe'] }); let err = '';
+  p.stderr.on('data', (d) => { err += d; }); p.on('close', (c) => { // not 'exit': the measurement stands in the last lines of stderr
+    if (c) { console.error('ffmpeg failed', args.join(' '), err); process.exitCode = 1; } res(err); });
 });
+/** Encode, decode again and measure the true peak; MP3 overshoots, so louder files are encoded once more a little lower. */
+const CEIL = -1.05; let lowered = 0;
+const run = async ([wav, mp3]) => {
+  let vol = 0;
+  for (let k = 0; k < 10; k++) {
+    // 12 samples of fade-in, so that no file starts with a step;
+    // at least 0.25 s: a file of three MP3 frames is not recognised by ffmpeg, and browsers use the same demuxer
+    await ff(['-i', wav, '-af', `${vol ? `volume=${vol.toFixed(2)}dB,` : ''}afade=t=in:ns=12,apad=whole_dur=0.25`, '-c:a', 'libmp3lame', '-q:a', Q[wav.split('/').at(-2)] ?? '4', '-map_metadata', '-1', '-id3v2_version', '0', '-write_xing', '1', mp3]);
+    const tp = /True peak:\s+Peak:\s+(-?[\d.]+|-inf)/.exec(await ff(['-i', mp3, '-af', 'ebur128=peak=true', '-f', 'null', '-'])), v = tp ? parseFloat(tp[1].replace('-inf', '-99')) : NaN;
+    if (Number.isNaN(v)) { console.error('no peak measured:', mp3); process.exitCode = 1; break; }
+    if (v <= CEIL) break; vol += CEIL - v - 0.08 - 0.05 * k; if (k === 0) lowered++;
+  }
+};
 let i = 0;
-await Promise.all(Array.from({ length: 8 }, async () => { while (i < jobs.length) await run(jobs[i++]); }));
+await Promise.all(Array.from({ length: 4 }, async () => { while (i < jobs.length) await run(jobs[i++]); }));
 writeFileSync(join(OUT, 'sfx.json'), JSON.stringify(manifest));
 let bytes = 0; for (const f of wanted) if (existsSync(join(OUT, f))) bytes += statSync(join(OUT, f)).size;
-console.log(`encoded ${jobs.length}, manifest: ${Object.keys(manifest.sfx).length} sfx, ${Object.keys(manifest.voices).length} voice sets, ${Object.keys(manifest.announcer).length} announcer, ${wanted.size} files, ${(bytes / 1e6).toFixed(2)} MB`);
+console.log(`encoded ${jobs.length} (${lowered} lowered for the true peak), manifest: ${Object.keys(manifest.sfx).length} sfx, ${Object.keys(manifest.voices).length} voice sets, ${Object.keys(manifest.announcer).length} announcer, ${wanted.size} files, ${(bytes / 1e6).toFixed(2)} MB`);

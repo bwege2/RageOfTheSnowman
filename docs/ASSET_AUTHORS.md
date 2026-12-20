@@ -8,9 +8,9 @@ This file lists **everything that does not come from Fable**, so that it can be 
 
 | Asset | Files | State |
 |---|---|---|
-| Seven stages (yard, market, shop, training, factory, summit, basement) | `src/assets/stages/<id>.ts` (the toolbox `common-b.ts` is from Fable) | in progress |
-| Sounds: whooshes, snow, movement, system, parts, comedy, bosses, crowd, menu | `tools/audio/sfx/blocks/*.js` except `hits.js`, `public/audio/sfx/` | in progress |
-| Voices and announcer | `tools/audio/sfx/blocks/{voices,announcer}.js`, `public/audio/{voice,ann}/` | in progress |
+| Seven stages (yard, market, shop, training, factory, summit, basement) | `src/assets/stages/<id>.ts`, `src/assets/stages/kit.ts` (the toolbox `common-b.ts` is from Fable, with small additions) | done |
+| Sounds: whooshes, snow, movement, system, parts, comedy, bosses, crowd, menu | `tools/audio/sfx/blocks/*.js` except `hits.js`, `tools/audio/sfx/lib/{kit2,voice,throat}.js`, `tools/audio/sfx/check.js`, `public/audio/sfx/` | done |
+| Voices and announcer | `tools/audio/sfx/blocks/{voices,announcer}.js`, `public/audio/{voice,ann}/` | done |
 | Music, 12 tracks: **generated with Suno**, prompts by Opus 5.5, chosen by the human | `docs/SUNO_PROMPTS.md`, `tools/audio/music.mjs`, `public/audio/music/` | waiting for the files |
 | Six boss models with their twelve weapons | `src/assets/bosses/` | done |
 | Animation clips of the bosses (plain swings are borrowed from Fable's weapon clips) | `src/assets/anim/bosses.clips.ts` | done |
