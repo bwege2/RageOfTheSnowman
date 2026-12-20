@@ -107,15 +107,21 @@ export function findClip(...ids: string[]): Clip | null {
   for (const id of ids) for (const c of candidates(id)) { const k = clips.get(c); if (k) return k; }
   return null;
 }
+/** whose swings a boss borrows: [weapon, lower body] */
+const LOAN: Record<string, [string, string]> = { steve: ['bat', 'chair'], guenther: ['fish', 'ball'], bunny: ['cane', 'spring'], santa: ['tree', 'ball'], sun: ['sword', 'robovac'], ruprecht: ['pan', 'ball'] };
 export function moveClip(m: Move): Baked {
   const key = `${m.id}|${m.total}|${m.first}|${m.last}`;
   let b = cache.get(key);
   if (!b) {
     const id = (m.clip ?? m.id).replace(/\+$/, ''), boss = /^(steve|guenther|bunny|santa|sun|ruprecht)\.(.+)$/.exec(id);
-    // a boss without a clip of his own borrows the bat's: steve.r.st -> r.bat.st, steve.b.st -> b.ball.st
+    // a boss without a clip of his own borrows one that fits his weapon: steve.r.st -> r.bat.st, steve.b.st -> b.chair.st
     const own = clips.get(id) ?? (boss ? null : findClip(id)), g = boss?.[2].split('.');
-    const loan = g && g.length === 2 ? clips.get(`${g[0]}.${g[0] === 'b' ? 'ball' : 'bat'}.${g[1]}`) : null;
-    b = bake(own ?? loan ?? autoClip(m), m); cache.set(key, b);
+    const like = boss ? LOAN[boss[1]] : null, loan = g && g.length === 2 ? clips.get(`${g[0]}.${g[0] === 'b' ? like![1] : like![0]}.${g[1]}`) ?? clips.get(`${g[0]}.${g[0] === 'b' ? 'ball' : 'bat'}.${g[1]}`) : null;
+    let c = own ?? loan ?? autoClip(m);
+    // borrowed clips start and end in the stance of the boss
+    const rest = boss && !own ? clips.get(`stance.${boss[1]}.${c.base ?? 'stand'}`)?.keys[0].p : null;
+    if (rest) c = { ...c, keys: c.keys.map((k) => (Object.keys(k.p).length ? k : { ...k, p: rest })) };
+    b = bake(c, m); cache.set(key, b);
   }
   return b;
 }

@@ -115,7 +115,7 @@ export class FighterView {
   before(f: Fighter): void { this.was.x = f.x; this.was.y = f.y; this.was.state = f.state; this.was.slot = f.slot; }
 
   private pick(f: Fighter, w: World): { b: Baked; t: number; key: string; face: Face | null } {
-    const base = this.def.loadout.base, bk = this.back;
+    const base = this.def.boss ?? this.def.loadout.base, bk = this.back;
     const n = f.dur > 0 ? Math.min(1, Math.max(0, f.t - bk) / f.dur) : 0;
     const S = (t: number, ...ids: string[]) => { const b = stateClip(...ids); return { b, t, key: b.clip.id, face: faceAt(b, b.clip.loop ? t - Math.floor(t) : t) }; };
     const str = Math.max(1, Math.min(4, f.hurtStr));
@@ -123,7 +123,7 @@ export class FighterView {
       case 'idle': return S(this.idleT, f.hp < this.def.maxHp * 0.25 ? 'idle.low' : '', `idle.${base}`, 'idle');
       case 'walkF': return S(this.walkT, `walkF.${base}`, 'walkF');
       case 'walkB': return S(this.walkT, `walkB.${base}`, 'walkB');
-      case 'crouch': return S(this.idleT, 'crouch');
+      case 'crouch': return S(this.idleT, `crouch.${base}`, 'crouch');
       case 'guard': return S(0, f.crouch ? 'guard.low' : 'guard.high');
       case 'prejump': return S(Math.min(1, f.t / 4), 'prejump');
       case 'air': {
@@ -160,7 +160,7 @@ export class FighterView {
       case 'parryend': return S(n, 'parry.end', 'special');
       case 'special': return S(n, f.g2 > 0 && this.def.traits.includes('lunch') ? 'special.lunch' : f.strikeInv > 20 ? 'special.phase' : 'special.recover');
       case 'ko': return S(Math.min(1, f.t / 30), 'ko');
-      case 'win': return S(this.loopT, `win.${this.victory}`, 'win');
+      case 'win': return S(this.loopT, `win.${this.def.boss ?? this.victory}`, `win.${this.victory}`, 'win');
       case 'intro': return S(this.loopT, `intro.${this.def.costume ?? this.def.boss ?? this.victory}`, 'intro');
       case 'cine': return S(this.loopT, 'cine');
     }
@@ -178,7 +178,7 @@ export class FighterView {
     if (!this.seen) { this.before(f); this.px = x; this.py = y; this.seen = true; this.mass = f.hp / this.def.maxHp; }
     const dx = x - this.px, dy = y - this.py; this.px = x; this.py = y;
     const running = frozen ? 0 : dt;
-    this.idleT += (running * 60) / (stateClip(`idle.${this.def.loadout.base}`, 'idle').clip.len ?? 64) * (f.hp < this.def.maxHp * 0.25 ? 1.35 : 1);
+    this.idleT += (running * 60) / (stateClip(`idle.${this.def.boss ?? this.def.loadout.base}`, 'idle').clip.len ?? 64) * (f.hp < this.def.maxHp * 0.25 ? 1.35 : 1);
     this.loopT = f.t / Math.max(1, this.clip?.clip.len ?? 60);
     this.walkT += Math.abs(dx) / 0.95;
 
@@ -238,7 +238,7 @@ export class FighterView {
     if (basePart && !this.def.boss) { const k = this.body.dims.headY / 1.5; basePart.object.position.set(P.bx * k, Math.max(0, P.by) * k, P.bz * k); }
 
     // giant snowball (Rage level 1)
-    const big = f.state === 'attack' && f.slot === 'rage1' && f.mt >= 5 && f.mt <= 44 ? smooth(4, 10, f.mt) * (1 - smooth(42, 45, f.mt)) : 0;
+    const big = !this.def.boss && f.state === 'attack' && f.slot === 'rage1' && f.mt >= 5 && f.mt <= 44 ? smooth(4, 10, f.mt) * (1 - smooth(42, 45, f.mt)) : 0;
     if (big > 0) {
       this.giant ??= buildProjectile(this.ctx, 'snowball');
       const g = this.giant.object; if (!g.parent) this.group.add(g);

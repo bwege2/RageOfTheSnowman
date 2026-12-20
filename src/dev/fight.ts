@@ -6,6 +6,7 @@ import '../assets/anim/index.ts';
 import type { BossId, CostumeId, StageId } from '../assets/contracts.ts';
 import { Cpu, STYLES } from '../game/ai.ts';
 import { FightRunner, type Source } from '../game/fight.ts';
+import { bossDef } from '../game/opponents.ts';
 import { FightScene } from '../render/fightScene.ts';
 import { Pipeline } from '../render/pipeline.ts';
 import { buildDef, STARTER } from '../sim/loadout.ts';
@@ -14,7 +15,7 @@ import { createWorld } from '../sim/world.ts';
 import { num, params } from './viewer.ts';
 
 const parse = (s: string | null): Partial<Loadout> & { costume?: string; boss?: string; hp?: string } => Object.fromEntries((s ?? '').split(',').filter(Boolean).map((x) => x.split(':')));
-const def = (s: string | null, name: string) => { const o = parse(s), d = buildDef(name, name, { ...STARTER, ...o } as Loadout, { extra: { costume: (o.costume as CostumeId) ?? null, boss: (o.boss as BossId) ?? null } }); return { d, hp: o.hp ? Number(o.hp) : undefined }; };
+const def = (s: string | null, name: string) => { const o = parse(s), d = o.boss ? bossDef(o.boss as BossId) : buildDef(name, name, { ...STARTER, ...o } as Loadout, { extra: { costume: (o.costume as CostumeId) ?? null } }); return { d, hp: o.hp ? Number(o.hp) : undefined }; };
 /** "0:RA;20:SP+D*10" -> press RA at tick 0, SP and down at tick 20 for 10 ticks */
 class Script implements Source {
   private ev: { at: number; bits: number; n: number }[]; private t = 0;
