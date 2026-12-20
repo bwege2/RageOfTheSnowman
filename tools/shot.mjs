@@ -5,11 +5,14 @@
 //   node tools/shot.mjs --url '/preview.html?view=part&id=bat' --out .work/bat.png
 //   node tools/shot.mjs --url '/?auto=1' --out .work/a.png --at 500,1500,3000     one PNG per time (ms)
 //   node tools/shot.mjs --url '/x' --eval 'window.foo()' --out .work/x.png         run JS before the shot
+//   node tools/shot.mjs --url '/x' --steps .work/tour.mjs --arg abc              a whole tour in one browser
 // Options: --size 1280x720  --wait 800 (ms after ready)  --timeout 45000  --quiet
 // A page may set window.__ready = true when it is done loading; otherwise load + wait is used.
 import { chromium } from 'playwright-core';
-import { mkdirSync, readFileSync, rmdirSync, statSync } from 'node:fs';
-import { dirname, extname } from 'node:path';
+import { mkdirSync, readFileSync, rmdirSync, statSync, utimesSync } from 'node:fs';
+import { dirname, extname, join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+class Done extends Error {}
 
 const a = {};
 for (let i = 2; i < process.argv.length; i++) {
@@ -28,7 +31,12 @@ let lock = '';
 const t0 = Date.now();
 // a browser with this game needs about 2 GB: wait while the computer is short of memory, and then use only one
 const freeGB = () => { try { return Number(/MemAvailable:\s+(\d+)/.exec(readFileSync('/proc/meminfo', 'utf8'))[1]) / 1048576; } catch { return 99; } };
-while (freeGB() < 2.2 && Date.now() - t0 < 120000) await new Promise((r) => setTimeout(r, 1500));
+// share of the last ten seconds in which programs had to wait for memory: above 15 % the computer is already swapping
+const pressure = () => { try { return Number(/some avg10=([\d.]+)/.exec(readFileSync('/proc/pressure/memory', 'utf8'))[1]); } catch { return 0; } };
+const tight = () => freeGB() < 2 || pressure() > 15;
+while (tight() && Date.now() - t0 < 240000) await new Promise((r) => setTimeout(r, 1500));
+// never push a full computer over the edge: somebody is working on it
+if (tight() && !a.force) { console.error(`not started: ${freeGB().toFixed(1)} GB of memory free, memory pressure ${pressure()} %`); process.exit(3); }
 const SLOTS = freeGB() < 7 ? ['.work/shot.lock0'] : ['.work/shot.lock0', '.work/shot.lock1'];
 while (!lock) {
   for (const l of SLOTS) {
@@ -40,6 +48,8 @@ while (!lock) {
   if (Date.now() - t0 > 900000) { console.error('gave up waiting for a browser slot'); process.exit(2); }
   await new Promise((r) => setTimeout(r, 200 + Math.random() * 250));
 }
+// a long tour keeps its slot: without this the lock would count as forgotten after three minutes
+setInterval(() => { try { const n = new Date(); utimesSync(lock, n, n); } catch {} }, 30000).unref();
 const unlock = () => { try { rmdirSync(lock); } catch {} };
 process.on('exit', unlock);
 for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => process.exit(1));
@@ -57,6 +67,13 @@ try {
   page.on('requestfailed', (r) => logs.push(`[requestfailed] ${r.url()}`));
   await page.goto(url, { waitUntil: 'load', timeout: Number(a.timeout || 45000) });
   await page.waitForFunction(() => window.__ready === true, null, { timeout: a.ready ? Number(a.timeout || 45000) : 4000 }).catch(() => { if (a.ready) logs.push('[shot] window.__ready never became true'); });
+  // a whole tour in one browser: the file exports async ({ page, shot, wait, log }) => { ... }
+  if (a.steps) {
+    const { default: tour } = await import(pathToFileURL(resolve(a.steps)).href);
+    await tour({ page, arg: a.arg, wait: (ms) => page.waitForTimeout(ms), log: (...x) => console.log(...x), shot: async (name) => { await page.screenshot({ path: join(dirname(out), `${name}.png`) }); } });
+    if (logs.length) console.log([...new Set(logs.filter((l) => !/vite|requestfailed|404/.test(l)))].slice(0, 20).join('\n'));
+    throw new Done();
+  }
   if (a.eval) { const r = await page.evaluate(a.eval); if (r !== undefined) console.log('eval ->', typeof r === 'string' ? r : JSON.stringify(r)); }
   const times = a.at ? String(a.at).split(',').map(Number) : [Number(a.wait ?? 800)];
   let last = 0;
@@ -67,7 +84,7 @@ try {
     console.log('saved', file);
   }
   if (logs.length) console.log(logs.slice(0, 40).join('\n'));
-} finally {
+} catch (e) { if (!(e instanceof Done)) throw e; } finally {
   await browser?.close();
   unlock();
 }

@@ -12,7 +12,7 @@ Everything that has to be typed into the project page. Nothing here is uploaded 
      If it should run inside the page: 1280 × 720, *Fullscreen button* on, *Mobile friendly* off.
    - *SharedArrayBuffer support* stays off, the game does not need it.
    - Pricing: free, donations as you like
-   - Cover image 630 × 500, 3 to 5 screenshots (see `release/`)
+   - Cover image 630 × 500 and five screenshots: `docs/page/` (also copied to `release/`)
    - Genre **Fighting**, tags below
    - AI disclosure (asked on the form): **yes**, for graphics, sound, text and code. Text below.
    - Visibility **Public** (drafts cannot be entered)
@@ -105,5 +105,5 @@ etwas noch Schlimmeres und versuchst es noch mal.
 ## Facts to check before submitting
 
 - The number of opponents, bosses, presents and parts in the text above must match the game (`tools/pack.sh` does not check it).
-- `release/` contains the ZIP, the cover and the screenshots.
+- `release/` contains the ZIP, the cover and the screenshots. Take them again if the look has changed: `docs/page/README.md`.
 - Credits screen: shows "A human (real one)". Replace it with a name if you want one (`src/ui/screens/credits.ts`).
