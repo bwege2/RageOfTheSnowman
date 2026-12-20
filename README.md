@@ -1,12 +1,14 @@
 # Rage of the Snowman
 
-> You are an angry snowman. Bolt on a chainsaw. Fight your way to the sun.
+> You are three angry snowballs with a chainsaw. Punch your way up to the sun.
 
 A comic 3D fighting game with roguelite elements, made for the [WinterGenJam 2026](https://itch.io/jam/wintergenjam2026).
 Theme: **snowball**. Your body is three snowballs, and that snow is your life: every hit knocks some of it off, it lies on
 the floor, and whoever dashes through it first gets it. Everything else is bolted on.
 
 ![The title picture](docs/page/cover.png)
+
+**Film:** [docs/film/pylon.mp4](docs/film/pylon.mp4), 65 seconds about the game and about pylon, with sound.
 
 Runs in the browser (WebGL 2) with keyboard or gamepad. English and German. Controls and the page text:
 [docs/ITCH.md](docs/ITCH.md).
@@ -68,7 +70,8 @@ license and its `Required Notice` with every copy.
 **Not** covered by it:
 
 - **The songs** made with Suno, lyrics included: all rights reserved. They may not be passed on outside of the game, and
-  they are not in this repository. Without them the game runs just as well, only without music.
+  they are not in this repository as files. The only place with music is the film `docs/film/pylon.mp4`: its song "Look at
+  My Pylon" has the same terms and may not be taken out of the film. Without the songs the game runs just as well, only without music.
 - **Parts made by others** keep their own licenses: Three.js, PeerJS and the packages it needs, and the fonts Anton,
   Barlow Condensed and Sedgwick Ave Display (SIL Open Font License). Every finished build contains the full texts in
   `THIRD_PARTY_LICENSES.txt`.

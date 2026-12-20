@@ -26,7 +26,8 @@ This file lists **everything that does not come from Fable**, so that it can be 
 ## Changed by Opus 5.5
 
 - `src/assets/hats.ts`, traffic cone: the two white stripes were planned but invisible, the model had no corners there.
-- `src/dev/promo*.ts`, `tools/promo.mjs`: the two promotional films (cut, staging, texts), made from the game itself.
+- `src/dev/promo*.ts`, `tools/promo.mjs`: the two promotional films (cut, staging, texts), made from the game itself. The one about
+  pylon is in `docs/film/pylon.mp4` (smaller copy, song "Look at My Pylon" generated with Suno).
 
 ## From Fable 5.2
 
