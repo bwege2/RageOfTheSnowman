@@ -61,7 +61,7 @@ const guenther = (): Set => {
   return {
     ...basics('guenther', 'armL', ['Cheers', 'Low Cheers', 'Foam Party'], [7, 3, 12], 380, 1.2, [3, -3], { sfx: 'hit_bonk', fx: 'splash_wine' }),
     stH: move('stH', 'guenther.r.st', 'Last Orders', { f: [13, 4, 23], part: 'armR', cancel: HV, dis: 0.25, hit: { box: [0.2, 0.7, 1.6, 1.5], dmg: 1050, str: 3, adv: [3, -7] } }),
-    crH: move('crH', 'guenther.r.cr', 'Ladle Uppercut', { f: [11, 4, 25], part: 'armR', stance: 'crouch', inv: [[6, 12, 'air']], cancel: JC, hit: { box: [0.05, 0.5, 1.15, 2.3], dmg: 900, str: 3, adv: [0, -14], launch: [0.02, 0.19], jug: [1, 1, 1] } }),
+    crH: move('crH', 'guenther.r.cr', 'Bratwurst Uppercut', { f: [11, 4, 25], part: 'armR', stance: 'crouch', inv: [[6, 12, 'air']], cancel: JC, hit: { box: [0.05, 0.5, 1.15, 2.3], dmg: 900, str: 3, adv: [0, -14], launch: [0.02, 0.19], jug: [1, 1, 1] } }),
     fwH: move('fwH', 'guenther.r.fw', 'Keg Stand', { f: [26, 4, 25], part: 'body', motion: [[12, 26, 1.2]], whoosh: 'whoosh_huge', hit: { box: [-0.1, 0, 1.2, 1.8], dmg: 1350, str: 4, level: 'over', adv: [0, -8], launch: [0.03, 0.09], effect: 'groundbounce', kd: 'hard', guard: 900 } }),
     airH: air('guenther', 'Happy Landing', [10, 6, 16], 900, 1.2), stB: bump('guenther', 'Beer Belly', [9, 4, 15], 700, 0.98, [4, -3]), crB: sweep('guenther', 'Roll Out the Barrel', [15, 12, 26], 900, 1.0, -15, { motion: [[8, 27, 2.2]] }), airB: dropB('guenther', 'Barrel Bomb', 800),
     spN: flambe, 'spN+': od(flambe, 'spN+', 'Crème Brûlée', { hits: move('spN', 'x', 'x', { f: [19, 28, 26], hits: fire(5, 3.0, 320) }).hits, total: 74 }), spF: stumble, 'spF+': od(stumble, 'spF+', 'Very Drunken Master', { inv: [[3, 20, 'all']] }, (h) => ({ ...h, dmg: 1600 })),

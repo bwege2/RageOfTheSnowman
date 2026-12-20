@@ -16,6 +16,8 @@ export interface EyeSpec { az: number; el: number; size: number; side: 0 | 1; br
 export interface FaceStyle {
   eyes?: EyeSpec[];
   pupil?: Col; coal?: Col; brow?: Col; browScale?: number; browThick?: number;
+  /** hairy eyebrows instead of twigs */
+  bushy?: boolean;
   lips?: Col | null; lashes?: Col | null; bags?: Col | null; blush?: Col | null;
   teeth?: Col; mouthEl?: number; mouthScale?: number;
   noseScale?: number; noseAz?: number; noseEl?: number; noseColor?: Col; nose2?: boolean;
@@ -160,7 +162,7 @@ export class FaceRig {
       const m = e.side === 0 ? 1 : -1;
       this.rEye.push(add(paint(eyeDome(), coal, { rough: 0.32, glow: 0.05 })));
       this.rPupil.push(add(tint(paint(new THREE.CircleGeometry(1, PUP_SEG), 0xffb060, { rough: 0.4, glow: 1 }), (x, y, _z, c) => { if (x * x + y * y < 0.01) c.set(0xfff0c0); })));
-      this.rBrow.push(e.brow ? add(browGeo(m, bs, style.browThick ?? 1, browC, seed + e.side)) : null);
+      this.rBrow.push(e.brow ? add((style.bushy ? bushGeo : browGeo)(m, bs, style.browThick ?? 1, browC, seed + e.side)) : null);
       this.rX.push(add(paint(merge([bar(45, 0), bar(-45, 0.004)]), coal, { rough: 0.4, glow: 0.1 })));
       this.rSpiral.push(add(paint(spiralGeo(), coal, { rough: 0.4, glow: 0.1 })));
       this.rLash.push(style.lashes ? add(lashGeo(m, style.lashes)) : null);
@@ -487,6 +489,17 @@ function browGeo(m: number, scale: number, thick: number, color: Col, seed: numb
     c.lerp(c2, n * 0.6);
     if (y > 0.013 * t && z > -0.02) c.lerp(c3, Math.min(0.7, (y - 0.013 * t) * 160)); // a little snow on top
   });
+}
+
+function bushGeo(m: number, scale: number, thick: number, color: Col, seed: number): G {
+  const L = 0.1 * scale, t = thick, bend = (x: number) => -(x * x) / 0.5, parts: G[] = [];
+  parts.push(limb([[-m * L, -0.006, bend(L)], [-m * L * 0.35, 0.004, bend(L * 0.35) + 0.004], [m * L * 0.4, 0.006, bend(L * 0.4) + 0.004], [m * L * 1.05, -0.004, bend(L)]], [0.013 * t, 0.0165 * t, 0.0135 * t, 0.004 * t], { radial: 7, steps: 12, squash: 0.8 }));
+  for (let i = 0; i < 11; i++) { // tufts that lean outwards
+    const u = -0.95 + i * 0.19, r = Math.abs(Math.sin(seed * 7.3 + i * 12.9)), h = (0.016 + r * 0.012) * t * (1 - 0.35 * Math.abs(u)), x = m * L * u, z = bend(L * u) + 0.004;
+    parts.push(limb([[x, -0.004, z], [x + m * 0.008, h * 0.6, z + 0.007 * t], [x + m * (0.02 + r * 0.01), h * 1.15, z + 0.003]], [0.0085 * t, 0.0065 * t, 0.0015], { radial: 5, steps: 4 }));
+  }
+  const dark = new THREE.Color(color).multiplyScalar(0.62);
+  return tint(paint(merge(parts), color, { rough: 0.95 }), (x, y, _z, c, i) => { c.lerp(dark, 0.5 + 0.5 * Math.sin(x * 420 + y * 160 + i)); });
 }
 
 function spiralGeo(): G {

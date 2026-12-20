@@ -15,10 +15,10 @@ const C = (h: number) => new THREE.Color(h);
 const sstep = (a: number, b: number, x: number) => { const t = Math.min(Math.max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); };
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 /** azimuth in -180..180, + = camera side */
-const signedAz = (az: number) => (((az + 180) % 360) + 360) % 360 - 180;
+export const signedAz = (az: number) => (((az + 180) % 360) + 360) % 360 - 180;
 
 /** Put geometry that was modelled around the origin (+Z = out of the surface, +Y = up) onto a ball. */
-function on(g: G, ball: SnowBall | number, az: number, el: number, lift = 0, roll = 0): G {
+export function on(g: G, ball: SnowBall | number, az: number, el: number, lift = 0, roll = 0): G {
   sph(az, el, N);
   const a = az * D;
   EX.set(Math.sin(a), 0, -Math.cos(a)); EY.crossVectors(N, EX);
@@ -28,25 +28,25 @@ function on(g: G, ball: SnowBall | number, az: number, el: number, lift = 0, rol
   return g;
 }
 /** a point on (or above) the surface of a ball */
-function pt(ball: SnowBall, az: number, el: number, lift = 0): [number, number, number] {
+export function pt(ball: SnowBall, az: number, el: number, lift = 0): [number, number, number] {
   sph(az, el, N);
   const R = ball.radiusAt(N.x, N.y, N.z) + lift;
   return [N.x * R, N.y * R, N.z * R];
 }
 /** shell patch over an azimuth / elevation range; fn may change direction, height and colour */
-function patch(sb: ShellBuilder, az0: number, az1: number, el0: number, el1: number, nu: number, nv: number, fn: (az: number, el: number, o: ShellVertex, u: number, v: number) => void, uv?: [number, number, number, number]): void {
+export function patch(sb: ShellBuilder, az0: number, az1: number, el0: number, el1: number, nu: number, nv: number, fn: (az: number, el: number, o: ShellVertex, u: number, v: number) => void, uv?: [number, number, number, number]): void {
   const wrap = Math.abs(az1 - az0) >= 359.9;
   sb.grid(nu, nv, (u, v, o) => { const az = az0 + (az1 - az0) * u, el = el0 + (el1 - el0) * v; sph(az, el, o.dir); fn(az, el, o, u, v); }, { wrapU: wrap, uv, flip: (az1 < az0) !== (el1 < el0) });
 }
 /** textured card (reads correctly from outside), w x h metres, atlas rectangle in pixels */
-function card(w: number, h: number, rect: [number, number, number, number], curl = 0): G {
+export function card(w: number, h: number, rect: [number, number, number, number], curl = 0): G {
   const g = new THREE.PlaneGeometry(w, h, 3, 3);
   if (curl) warp(g, (p) => { p.z += curl * ((p.x / w) ** 2 + (p.y / h) ** 2) * 4 * (p.x * p.y > 0 ? 1 : 0.3); });
   return uvRect(paint(g, 0xffffff, { rough: 0.75 }), rect[0], rect[1], rect[2], rect[3]);
 }
 interface TextOpts { bg?: string; fg?: string; font?: string; border?: string; rot?: number; pad?: number }
 /** fill a rectangle of the atlas and fit lines of text into it */
-function label(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, lines: string[], o: TextOpts = {}): void {
+export function label(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, lines: string[], o: TextOpts = {}): void {
   g.save();
   if (o.bg) { g.fillStyle = o.bg; g.fillRect(x, y, w, h); }
   if (o.border) { g.strokeStyle = o.border; g.lineWidth = 6; g.strokeRect(x + 5, y + 5, w - 10, h - 10); }
@@ -63,11 +63,11 @@ function label(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: 
   });
   g.restore();
 }
-const HAND = "'Comic Sans MS', 'Comic Neue', 'Chalkboard SE', 'DejaVu Sans', cursive";
+export const HAND = "'Comic Sans MS', 'Comic Neue', 'Chalkboard SE', 'DejaVu Sans', cursive";
 /** things on the lower ball that must not roll with it (trousers) */
-function upright(k: Kit, o: THREE.Object3D): void { k.onUpdate(() => { o.quaternion.copy(k.body.base.quaternion).invert(); }); }
+export function upright(k: Kit, o: THREE.Object3D): void { k.onUpdate(() => { o.quaternion.copy(k.body.base.quaternion).invert(); }); }
 /** band of cloth around the lower ball that does not follow the snow (it is counter-rotated), el0 > el1 */
-function trousers(R: number, el0: number, el1: number, seg = 30): G {
+export function trousers(R: number, el0: number, el1: number, seg = 30): G {
   const prof: [number, number][] = [];
   prof.push([Math.cos((el1 - 3) * D) * R * 0.99, Math.sin((el1 - 3) * D) * R * 0.99]);
   for (let i = 0; i <= 10; i++) { const e = (el1 + (el0 - el1) * (i / 10)) * D; prof.push([Math.cos(e) * R * 1.075, Math.sin(e) * R * 1.075]); }
@@ -75,11 +75,11 @@ function trousers(R: number, el0: number, el1: number, seg = 30): G {
   return lathe(prof, seg);
 }
 /** shirt-like shell on the middle ball */
-function shirt(k: Kit, el0: number, el1: number, gap: number, fn: (a: number, el: number, o: ShellVertex, u: number, v: number) => void, nu = 44, nv = 10): void {
+export function shirt(k: Kit, el0: number, el1: number, gap: number, fn: (a: number, el: number, o: ShellVertex, u: number, v: number) => void, nu = 44, nv = 10): void {
   patch(k.shell('mid'), gap, 360 - gap, el0, el1, nu, nv, (az, el, o, u, v) => { o.h = 0.016; fn(signedAz(az), el, o, u, v); });
 }
 /** hair / hat shell on the head: `low(a)` gives the lower edge (elevation) for the signed azimuth a */
-function scalp(k: Kit, low: (a: number) => number, fn: (a: number, el: number, o: ShellVertex, v: number) => void, nu = 36, nv = 7): void {
+export function scalp(k: Kit, low: (a: number) => number, fn: (a: number, el: number, o: ShellVertex, v: number) => void, nu = 36, nv = 7): void {
   k.shell('head').grid(nu, nv, (u, v, o) => {
     const az = u * 360, a = signedAz(az), e0 = low(a), el = e0 + (89 - e0) * v;
     sph(az, el, o.dir); o.h = 0.02;

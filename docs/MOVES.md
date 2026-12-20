@@ -392,7 +392,7 @@ Mass 11600, damage x0.95, walks 2.5 m/s, traits: drunk
 | ↓ LA | Low Cheers | `guenther.l.cr` | 7 | 3 | 12 | 323 | low | +1 / -5 | x 0.15..1.14, y 0.1..0.55 |  |
 | air LA | Foam Party | `guenther.l.air` | 7 | 8 | 12 | 380 | over | - | x 0..1.104, y 0..1.05 |  |
 | RA | Last Orders | `guenther.r.st` | 13 | 4 | 23 | 1050 | mid | +3 / -7 | x 0.2..1.6, y 0.7..1.5 |  |
-| ↓ RA | Ladle Uppercut | `guenther.r.cr` | 11 | 4 | 25 | 900 | mid | KD / -14 | x 0.05..1.15, y 0.5..2.3 | invincible 6-12 air, launches |
+| ↓ RA | Bratwurst Uppercut | `guenther.r.cr` | 11 | 4 | 25 | 900 | mid | KD / -14 | x 0.05..1.15, y 0.5..2.3 | invincible 6-12 air, launches |
 | → RA | Keg Stand | `guenther.r.fw` | 26 | 4 | 25 | 1350 | over | KD / -8 | x -0.1..1.2, y 0..1.8 | moves 1.2 m, groundbounce, hard knockdown |
 | air RA | Happy Landing | `guenther.r.air` | 10 | 6 | 16 | 900 | over | - | x 0..1.2, y -0.2..1 | groundbounce |
 | BA | Beer Belly | `guenther.b.st` | 9 | 4 | 15 | 700 | mid | +4 / -3 | x 0.1..0.98, y 0.3..1.2 | moves 0.3 m |

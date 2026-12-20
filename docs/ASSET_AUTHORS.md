@@ -12,12 +12,12 @@ This file lists **everything that does not come from Fable**, so that it can be 
 | Sounds: whooshes, snow, movement, system, parts, comedy, bosses, crowd, menu | `tools/audio/sfx/blocks/*.js` except `hits.js`, `public/audio/sfx/` | in progress |
 | Voices and announcer | `tools/audio/sfx/blocks/{voices,announcer}.js`, `public/audio/{voice,ann}/` | in progress |
 | Music, 12 tracks: **generated with Suno**, prompts by Opus 5.5, chosen by the human | `docs/SUNO_PROMPTS.md`, `tools/audio/music.mjs`, `public/audio/music/` | waiting for the files |
-| Six boss models with their weapons | `src/assets/bosses/` | open |
+| Six boss models with their twelve weapons | `src/assets/bosses/` | done |
 | Animation clips of the bosses | `src/assets/anim/bosses.clips.ts` | open |
 | Ten finishing films (Rage level 3) | `src/render/cine/scripts/*.ts` (`default.ts` is from Opus since the beginning) | open |
 | Cover picture and screenshots | `release/` | open |
 | Layout of all screens, combo school, loading snowball | `src/ui/base.css`, `index.html` | done |
-| Small corrections in Fable's files | `src/ui/skin/skin.css` (shop tabs, arrow and row of the presents) | done |
+| Small corrections in Fable's files | `src/ui/skin/skin.css` (shop tabs, arrow and row of the presents), `src/assets/snow/face.ts` (bushy eyebrows), `src/assets/costumes.ts` and `src/assets/snowman.ts` (opened up for the boss bodies) | done |
 
 ## From Fable 5.2
 

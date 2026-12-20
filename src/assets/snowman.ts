@@ -8,7 +8,7 @@ import { armGeos } from './snow/arms.ts';
 import { SnowBall, sph, type ShellBuilder } from './snow/ball.ts';
 import { FaceRig } from './snow/face.ts';
 import { blob, facet, merge, noUv, paint, toyMat, type G } from './snow/geo.ts';
-import type { AddOpts, CostumeSpec, Kit, Seg } from './snow/kit.ts';
+import type { AddOpts, CostumeDef, CostumeSpec, Kit, Seg } from './snow/kit.ts';
 import { Scarf } from './snow/scarf.ts';
 import { snowMat, snowUniforms, type SnowUniforms } from './snow/snowMat.ts';
 
@@ -29,8 +29,9 @@ function stack(d: RigDims, br: number, mr: number, hr: number, sh: [number, numb
   d.shoulderR[0] = 0; d.shoulderR[1] = sh[0] * mr; d.shoulderR[2] = sh[1] * mr;
 }
 
-export function buildSnowman(ctx: BuildCtx, opts: SnowmanOptions = {}): BodyModel {
-  const def = opts.costume ? COSTUMES[opts.costume] ?? null : null;
+/** `def`: a costume from outside the table (the bosses) */
+export function buildSnowman(ctx: BuildCtx, opts: SnowmanOptions & { def?: CostumeDef } = {}): BodyModel {
+  const def = opts.def ?? (opts.costume ? COSTUMES[opts.costume] ?? null : null);
   const spec: CostumeSpec = def?.spec ?? {};
   const seed = opts.seed ?? 1;
   const rnd = rng(seed * 31 + 7);
@@ -174,6 +175,7 @@ export function buildSnowman(ctx: BuildCtx, opts: SnowmanOptions = {}): BodyMode
       const m = new THREE.Mesh(b.build(), matFor({ map: atlas }));
       m.castShadow = false; m.receiveShadow = true; m.frustumCulled = false;
       inner[s].add(m);
+      ((root.userData.shells ??= {}) as Record<string, THREE.Mesh>)[s] = m;
     }
   }
 
