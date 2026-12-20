@@ -3,9 +3,13 @@
 
 The originals are only read, never changed. Every e-mail address, the value of
 NIRO_TOKEN, and every line of the private word list are replaced. The word list
-lives outside the repo so that it is never published itself.
+lives outside the repo so that it is never published itself. Pictures are taken
+out, because nobody can search them for private things, and so is everything that
+the user's own browser showed, because it was signed in to personal accounts.
 
-Usage: python3 tools/clean_sessions.py
+Usage: python3 tools/clean_sessions.py [--check]
+--check changes nothing: it reads the finished copies again and counts what
+should not be in them. Run it before `pylon push`.
 """
 import hashlib
 import json
@@ -23,6 +27,16 @@ STATE_FILE = TARGET_ROOT.parent / "clean_state.json"
 PRIVATE_WORDS = Path.home() / ".config" / "rage-of-the-snowman" / "private.txt"
 
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+# a link to a song leads to the account of the user
+SONG = re.compile(r"suno\.(?:com|ai)/(?:song|s|playlist)/[\w-]+|suno\.(?:com|ai)/@[\w.-]+")
+HOME_NETWORK = re.compile(r"\b(?:192\.168|10\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b")
+DATA_URL = re.compile(r"data:(?:image|audio|video)/[\w.+-]+;base64,[A-Za-z0-9+/=]{100,}")
+BROWSER = "mcp__claude-in-chrome__"
+BROWSER_ID = re.compile(rb'"id":"(toolu_[^"]+)","name":"mcp__claude-in-chrome__')
+PICTURE = "[picture removed]"
+PAGE = "[what the user's own browser showed is not published]"
+# raise it when the rules change: then every copy is written again from the start
+RULES = "3"
 
 
 def load_secrets():
@@ -38,12 +52,32 @@ def redact(value, secrets):
     if isinstance(value, str):
         for secret in secrets:
             value = value.replace(secret, "[private]")
-        return EMAIL.sub("[email]", value)
+        for pattern, instead in ((DATA_URL, PICTURE), (SONG, "suno.com/[song]"), (HOME_NETWORK, "[home network]"), (EMAIL, "[email]")):
+            value = pattern.sub(instead, value)
+        return value
     if isinstance(value, list):
         return [redact(v, secrets) for v in value]
     if isinstance(value, dict):
-        return {redact(k, secrets): redact(v, secrets) for k, v in value.items()}
+        if value.get("type") == "image" and ("source" in value or "file" in value):
+            return {"type": "text", "text": PICTURE}
+        return {redact(k, secrets): PICTURE if k == "base64" else redact(v, secrets) for k, v in value.items()}
     return value
+
+
+def hide_browser(entry, ids):
+    """Takes out the answers of the browser tools; ids collects their calls."""
+    message = entry.get("message")
+    content = message.get("content") if isinstance(message, dict) else None
+    hit = False
+    for block in content if isinstance(content, list) else []:
+        if not isinstance(block, dict):
+            continue
+        if block.get("type") == "tool_use" and str(block.get("name", "")).startswith(BROWSER):
+            ids.add(block.get("id"))
+        if block.get("type") == "tool_result" and block.get("tool_use_id") in ids:
+            block["content"], hit = PAGE, True
+    if hit and "toolUseResult" in entry:
+        entry["toolUseResult"] = PAGE
 
 
 def has_private(value, secrets):
@@ -56,7 +90,7 @@ def has_private(value, secrets):
     return False
 
 
-def clean_lines(raw, name, secrets):
+def clean_lines(raw, name, secrets, ids):
     """Redacts complete lines; returns the new text, the bytes used and the number of lines."""
     out, used = [], 0
     for line in raw.splitlines(keepends=True):
@@ -64,7 +98,10 @@ def clean_lines(raw, name, secrets):
             break  # still being written; the next run picks it up
         used += len(line)
         if line.strip():
-            data = redact(json.loads(line), secrets)
+            data = json.loads(line)
+            if isinstance(data, dict):
+                hide_browser(data, ids)
+            data = redact(data, secrets)
             # Check the decoded text: in raw JSON, "\\n@x.y" looks like an address.
             if has_private(json.loads(json.dumps(data)), secrets):
                 sys.exit(f"STOP: private data left in {name}, nothing written for it")
@@ -87,7 +124,8 @@ def clean_file(source, target, secrets, old, word_hash):
         and sha(raw[: old["offset"]]) == old["sha"]
     )
     start = old["offset"] if known else 0
-    new, used, lines = clean_lines(raw[start:], source.name, secrets)
+    ids = {i.decode() for i in BROWSER_ID.findall(raw[:start])}
+    new, used, lines = clean_lines(raw[start:], source.name, secrets, ids)
     target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     if known:
         lines += old["lines"]
@@ -105,11 +143,60 @@ def clean_file(source, target, secrets, old, word_hash):
     return {"offset": end, "sha": sha(raw[:end]), "size": target.stat().st_size, "lines": lines, "words": word_hash}
 
 
+def strings(value):
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, list):
+        for v in value:
+            yield from strings(v)
+    elif isinstance(value, dict):
+        for k, v in value.items():
+            yield k
+            yield from strings(v)
+
+
+def check():
+    """Reads every copy again and counts what should not be in it. Never prints what it found."""
+    secrets = load_secrets()
+    patterns = {"mail addresses": EMAIL, "addresses in the home network": HOME_NETWORK, "links to songs": SONG, "pictures in text": DATA_URL}
+    found = {k: 0 for k in [*patterns, "private words", "pictures", "answers of the browser"]}
+    files = lines = size = 0
+    for copy in sorted(TARGET_ROOT.rglob("*.jsonl")):
+        files, ids = files + 1, set()
+        size += copy.stat().st_size
+        for raw in copy.open(encoding="utf-8", errors="surrogatepass"):
+            lines += 1
+            entry = json.loads(raw)
+            for s in strings(entry):
+                for k, p in patterns.items():
+                    found[k] += len(p.findall(s))
+                found["private words"] += sum(w in s for w in secrets)
+            # no look-alikes: a picture is a block of this kind, not the words about it in a program text
+            stack = [entry]
+            while stack:
+                v = stack.pop()
+                if isinstance(v, dict):
+                    found["pictures"] += v.get("type") == "image" and ("source" in v or "file" in v)
+                    stack.extend(v.values())
+                elif isinstance(v, list):
+                    stack.extend(v)
+            if isinstance(entry, dict):
+                before = json.dumps(entry)
+                hide_browser(entry, ids)
+                found["answers of the browser"] += json.dumps(entry) != before
+    print(f"{files} files, {lines} lines, {size / 1e6:.0f} MB, {len(secrets)} private words on the list")
+    for k, n in found.items():
+        print(f"{'ok  ' if not n else 'STOP'} {k}: {n}")
+    return not any(found.values())
+
+
 def main():
+    if "--check" in sys.argv:
+        sys.exit(0 if check() else 1)
     if not SOURCE.is_dir():
         sys.exit(f"No sessions found in {SOURCE}")
     secrets = load_secrets()
-    word_hash = sha("\n".join(secrets).encode())
+    word_hash = sha("\n".join([RULES, *secrets]).encode())
     state = json.loads(STATE_FILE.read_text()) if STATE_FILE.exists() else {}
     for source in sorted(SOURCE.rglob("*.jsonl")):
         relative = str(source.relative_to(SOURCE))
