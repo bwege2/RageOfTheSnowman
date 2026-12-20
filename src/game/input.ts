@@ -20,6 +20,13 @@ const RESERVED = new Set(['F5', 'F11', 'F12']);
 
 export type Device = { kind: 'keys'; map: KeyMap } | { kind: 'pad'; index: number; map: PadMap };
 
+/** the stick, plus the directional pad of simple gamepads without the standard layout, which report it as two more axes */
+const stick = (p: Gamepad): [number, number] => {
+  let x = p.axes[0] ?? 0, y = p.axes[1] ?? 0;
+  if (p.mapping !== 'standard' && p.axes.length >= 8) { if (Math.abs(p.axes[6]) > 0.5) x = p.axes[6]; if (Math.abs(p.axes[7]) > 0.5) y = p.axes[7]; }
+  return [x, y];
+};
+
 class Input {
   readonly down = new Set<string>();
   /** pressed since the last poll: a key that goes down and up between two frames is not lost */
@@ -54,7 +61,7 @@ class Input {
       else {
         const p = navigator.getGamepads?.()[d.index]; if (!p) continue;
         const b = (i: number) => p.buttons[i]?.pressed || (p.buttons[i]?.value ?? 0) > 0.35;
-        const x = p.axes[0] ?? 0, y = p.axes[1] ?? 0;
+        const [x, y] = stick(p);
         if (b(14) || x < -0.45) v |= IN.L; if (b(15) || x > 0.45) v |= IN.R; if (b(12) || y < -0.55) v |= IN.U; if (b(13) || y > 0.5) v |= IN.D;
         for (const a in d.map) for (const i of d.map[a as Btn]) if (b(i)) v |= BIT[a as Btn];
         if (v) this.lastUsed = 'pad';
@@ -64,6 +71,9 @@ class Input {
   }
   /** call once after all players were read */
   endTick(): void { this.tapped.clear(); }
+  /** a menu over the fight was closed: what was pressed in there does not count as an attack */
+  release(): void { this.tapped.clear(); this.epoch++; }
+  epoch = 0;
   /** lets the gamepads shake: strong = left motor, weak = right motor, 0..1 */
   rumble(strong: number, weak: number, ms: number, pads: Gamepad[] = this.pads()): void {
     if (!this.rumbles || this.lastUsed !== 'pad') return;
@@ -83,7 +93,7 @@ export class PadNav {
   poll(now: number, emit: (n: Nav) => void): void {
     const on = new Set<Nav>();
     for (const p of input.pads()) {
-      const b = (i: number) => p.buttons[i]?.pressed, x = p.axes[0] ?? 0, y = p.axes[1] ?? 0;
+      const b = (i: number) => p.buttons[i]?.pressed, [x, y] = stick(p);
       if (b(12) || y < -0.6) on.add('up'); if (b(13) || y > 0.6) on.add('down'); if (b(14) || x < -0.6) on.add('left'); if (b(15) || x > 0.6) on.add('right');
       if (b(0)) on.add('ok'); if (b(1)) on.add('back'); if (b(2) || b(3)) on.add('alt'); if (b(4)) on.add('prev'); if (b(5)) on.add('next'); if (b(9)) on.add('start');
     }

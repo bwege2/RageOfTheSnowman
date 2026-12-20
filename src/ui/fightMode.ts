@@ -174,6 +174,6 @@ export class FightMode implements Mode {
     if (n === 'start' || (n === 'back' && app.navFrom === 'keys')) this.o.onPause?.(this);
     return true;
   }
-  pause(v: boolean): void { this.paused = v; audio.muffle(v ? 0.7 : 0); if (v) audio.stopLoops(); }
+  pause(v: boolean): void { this.paused = v; audio.muffle(v ? 0.7 : 0); if (v) audio.stopLoops(); else input.release(); }
   dispose(): void { this.run.paused = true; this.scene.dispose(); audio.muffle(0); }
 }
