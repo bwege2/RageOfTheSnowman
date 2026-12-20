@@ -1,4 +1,5 @@
 // Test page: two computer players, or scripted inputs. ?frame=300 runs to that tick and stops there (repeatable screenshots).
+//   film=10,14,18,22&cols=4&cell=480 draws several ticks of one fight into a single picture
 //   a=armR:bat,base:wheels  b=...  stage=yard  level=0.7  seed=1  frame=N  script=a0:stH;12:SP (see below)  slow=0.2
 import { loadCore } from '../assets/registry.ts';
 import '../assets/anim/index.ts';
@@ -34,7 +35,16 @@ const size = () => { pipeline.resize(innerWidth, innerHeight); scene.camera.resi
 const stopAt = num('frame', -1); run.speed = num('slow', 1);
 const g = globalThis as unknown as Record<string, unknown>;
 g.__world = w; g.__run = run;
-if (stopAt >= 0) { for (let i = 0; i < stopAt; i++) run.frame(1 / 60); run.paused = true; }
+const film = (params.get('film') ?? '').split(',').filter(Boolean).flatMap((x) => { const m = /^(\d+)-(\d+)\/(\d+)$/.exec(x); return m ? Array.from({ length: Math.floor((+m[2] - +m[1]) / +m[3]) + 1 }, (_, i) => +m[1] + i * +m[3]) : [Number(x)]; });
+if (film.length) {
+  const cols = num('cols', 4), cw = num('cell', 480), ch = Math.round((cw * 9) / 16), sheet = document.createElement('canvas'); sheet.width = cols * cw; sheet.height = Math.ceil(film.length / cols) * ch;
+  sheet.style.cssText = 'position:fixed;left:0;top:0;z-index:9'; document.body.append(sheet); const c = sheet.getContext('2d')!; pipeline.resize(cw, ch); scene.camera.resize(16 / 9);
+  let t = 0; for (const [i, f] of film.entries()) {
+    while (t < f) { run.frame(1 / 60); t++; } c.drawImage(canvas, (i % cols) * cw, Math.floor(i / cols) * ch, cw, ch);
+    c.font = 'bold 13px sans-serif'; c.fillStyle = '#fff'; c.fillText(`${f}  ${w.f.map((x) => `${x.state}${x.state === 'attack' ? `:${x.slot} ${x.mt}` : ''}${x.hitstop ? ' stop' : ''}`).join('  |  ')}`, (i % cols) * cw + 6, Math.floor(i / cols) * ch + 15);
+  }
+  run.paused = true; g.__ready = true;
+} else if (stopAt >= 0) { for (let i = 0; i < stopAt; i++) run.frame(1 / 60); run.paused = true; }
 let last = performance.now(), n = 0; const ms: number[] = [];
 const loop = (now: number) => { const dt = (now - last) / 1000; last = now; const t0 = performance.now(); run.frame(Math.max(dt, 0.001)); ms.push(performance.now() - t0); if (++n === 4) g.__ready = true; requestAnimationFrame(loop); };
 requestAnimationFrame(loop);

@@ -61,6 +61,8 @@ export class FighterView {
   /** world positions for effects */
   readonly tipL = new THREE.Vector3(); readonly tipR = new THREE.Vector3(); readonly headPos = new THREE.Vector3(); readonly muzzle = new THREE.Vector3();
   scale = 1;
+  /** extra size from gimmicks (reached slowly) and a sideways stagger in degrees (fades out) */
+  grow = 1; tilt = 0; private grown = 1;
   victory = 0;
   readonly def: FighterDef;
   readonly side: 0 | 1;
@@ -215,8 +217,13 @@ export class FighterView {
     // rolling
     const basePart = this.parts.base, lift = basePart?.lift ?? 0;
     if (this.def.loadout.base === 'ball' && !this.def.boss && y < 0.05) this.roll += (dx * facing) / this.body.dims.baseR;
-    const sc = (ov?.scale ?? 1) * this.scale;
-    applyPose(this.body, P, { x: x + ox, y, z: ov?.z ?? 0, facing, lift, rolling: this.roll, scale: sc });
+    this.grown += (this.grow - this.grown) * Math.min(1, dt * 5); this.tilt *= Math.exp(-dt * 3.2); P.roll += this.tilt;
+    const sc = (ov?.scale ?? 1) * this.scale * this.grown;
+    // Nils really does hover. A bit
+    const hover = this.def.traits.includes('levitate') && !this.def.boss && f.state !== 'down' && f.state !== 'getup' && f.hp > 0 ? 0.1 + Math.sin(time * 2.1) * 0.03 : 0;
+    applyPose(this.body, P, { x: x + ox, y: y + hover, z: ov?.z ?? 0, facing, lift, rolling: this.roll, scale: sc });
+    // wheels, spring and chair stay under the ball
+    if (basePart && !this.def.boss) { const k = this.body.dims.headY / 1.5; basePart.object.position.set(P.bx * k, Math.max(0, P.by) * k, P.bz * k); }
 
     // giant snowball (Rage level 1)
     const big = f.state === 'attack' && f.slot === 'rage1' && f.mt >= 5 && f.mt <= 44 ? smooth(4, 10, f.mt) * (1 - smooth(42, 45, f.mt)) : 0;
