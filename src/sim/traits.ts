@@ -97,6 +97,15 @@ export function tickTraits(w: World, f: Fighter) {
     case 'heat': {
       const ph = f.hp > d.maxHp * 0.66 ? 0 : f.hp > d.maxHp * 0.33 ? 1 : 2;
       if (ph > f.phase && !inCombo(f) && f.y <= 0 && f.hitstop === 0) { f.phase = ph; setState(f, 'special', 70); f.strikeInv = 80; f.throwInv = 80; addRage(w, f, 700); addFrost(f, 3000); say(w, f, 'phase', ph + 1); }
+      // greenwashing: a coat of paint instead of a solution. He recovers until somebody hits it off
+      if (f.g2 > 0) f.g2--;
+      if (f.g1 > 0) {
+        if (inCombo(f)) { f.g1 = 0; say(w, f, 'greenwash_off', 1); }
+        else if (--f.g1 === 0) say(w, f, 'greenwash_off');
+        else if (f.g1 % 20 === 0) heal(w, f, 70);
+      } else if (f.phase > 0 && f.g2 === 0 && inNeutral(f) && w.phaseT % 60 === 17 && Math.abs(o.x - f.x) > 2 && rand(w) < 0.16) {
+        f.g1 = 240; f.g2 = 840; setState(f, 'special', 44); say(w, f, 'greenwash');
+      }
       // it is simply too warm in here
       if (w.phaseT % 30 === 0 && o.hp > 60 && o.state !== 'cine') { const m = 9 + f.phase * 7; o.hp = Math.max(1, o.hp - m); w.events.push({ e: 'melt', who: o.id, amt: m, x: o.x, y: 1 }); }
       break;

@@ -5,6 +5,7 @@ import { ARMS, BACKS, BASES, buildDef, HEADS } from '../src/sim/loadout.ts';
 import { FROST_MAX, RAGE_MAX } from '../src/sim/consts.ts';
 import { inNeutral, step } from '../src/sim/step.ts';
 import type { FighterDef, Slot, World } from '../src/sim/types.ts';
+import { FOES, BOSSES, foeDef } from '../src/game/opponents.ts';
 import { cloneWorld, createWorld, hashWorld } from '../src/sim/world.ts';
 
 let pass = 0; const fails: string[] = [];
@@ -157,6 +158,33 @@ checkMoves('all', D(), ['impact']);
     for (let i = snapAt; i < ins.length; i++) step(snap!, ins[i][0], ins[i][1]);
     ok(hashWorld(snap!) === hashWorld(w), `snapshot continues identically (${n})`);
   }
+}
+{ // the same for every opponent with his special rules, also in his last phase
+  let seed = 7; const rnd = () => (seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 4294967296;
+  for (const o of [...Object.values(FOES), ...Object.values(BOSSES)]) for (const weak of [false, true]) {
+    const da = D(), db = foeDef(o, 1), mk = () => { const w = createWorld([da, db], { time: 0, training: !weak }, 5); if (weak) { w.f[1].hp = Math.round(db.maxHp * 0.3); w.f[0].hp = 1e6; } return w; };
+    const w = mk(), v = mk(), ins: [number, number][] = [], name = `${o.id}${weak ? ', weak' : ''}`; let a = 0, b = 0, stuck = 0, mx = 0, bad = '', snap: World | null = null;
+    for (let i = 0; i < 2400; i++) {
+      if (rnd() < 0.2) a = Math.floor(rnd() * 16384); if (rnd() < 0.2) b = Math.floor(rnd() * 16384); if (rnd() < 0.4) a &= 15; if (rnd() < 0.4) b &= 15; if (i % 500 > 380) a = b = 0;
+      ins.push([a, b]); step(w, a, b);
+      for (const f of w.f) if (!Number.isFinite(f.x + f.y + f.hp + f.frost + f.rage + f.g1 + f.g2) || f.y < -0.001 || Math.abs(f.x) > 7.6 || f.hp > Math.max(1e6, db.maxHp * 1.5)) bad = `${f.state} ${f.slot} x=${f.x} y=${f.y} hp=${f.hp}`;
+      if (w.cine || w.freeze || w.phase !== 'fight') stuck = 0; else { stuck = w.f.some((f) => inNeutral(f) || f.state === 'air') ? 0 : stuck + 1; mx = Math.max(mx, stuck); }
+      if (i === 1100) snap = cloneWorld(w);
+    }
+    ok(!bad, `state stays valid (${name}): ${bad}`); ok(mx < 420, `nobody is stuck (${name}): ${mx} frames`);
+    for (const [x, y] of ins) step(v, x, y); ok(hashWorld(v) === hashWorld(w), `deterministic (${name})`);
+    for (let i = 1101; i < ins.length; i++) step(snap!, ins[i][0], ins[i][1]); ok(hashWorld(snap!) === hashWorld(w), `snapshot continues identically (${name})`);
+  }
+}
+{ // the sun paints himself green: it heals until a hit takes the paint off
+  const da = D(), db = foeDef(BOSSES.sun, 1); let green = 0, heals = 0, off = 0;
+  for (let n = 0; n < 6; n++) {
+    const w = createWorld([da, db], { time: 0, noPiles: true }, n + 1); run(w, 130); w.f[0].hp = 1e6; w.f[1].hp = Math.round(db.maxHp * 0.6); w.f[0].x = -3.5; w.f[1].x = 3; let from = 0, on = false;
+    for (let i = 0; i < 3000 && !on; i++) { step(w, 0, 0); on = w.events.some((e) => e.e === 'trait' && e.id === 'greenwash'); w.events.length = 0; }
+    if (!on) continue; green++; from = w.f[1].hp; run(w, 241); if (w.f[1].hp > from + 500 && w.f[1].g1 === 0) heals++;
+    w.f[1].g1 = 200; w.f[1].g2 = 900; w.f[0].x = w.f[1].x - 0.9; w.f[0].facing = 1; run(w, 40, tap(1, IN.LA)); if (w.f[1].g1 === 0) off++;
+  }
+  ok(green >= 5, `greenwashing happens (${green} of 6)`); ok(heals === green, `the paint heals (${heals} of ${green})`); ok(off === green, `a hit takes the paint off (${off} of ${green})`);
 }
 void buildDef;
 console.log(`${pass} checks passed, ${fails.length} failed`);

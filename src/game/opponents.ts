@@ -121,10 +121,14 @@ export const BOSSES: Record<BossId, Opponent> = {
   },
   sun: {
     id: 'sun', boss: true, name: tr('Sunny', 'Sunny'), title: tr('Global Warming', 'Klimaerwärmung'), voice: 'sun', style: st('balanced', { zoning: 0.6, special: 0.6, taunt: 0.12 }), loadout: {}, traits: [], music: 'sun',
-    hint: tr('You melt just by standing next to him. Hurry up.', 'Neben ihm schmilzt du von allein. Beeil dich.'),
+    hint: tr('You melt just by standing next to him. If he paints himself green, hit it off.', 'Neben ihm schmilzt du von allein. Streicht er sich grün: Farbe abklopfen.'),
     intro: [tr('I have been trending upwards since 1850.', 'Bei mir geht es seit 1850 nur bergauf.'), tr('Nothing personal. It is just physics and your car.', 'Nicht persönlich nehmen. Das ist nur Physik und dein Auto.')],
     win: [tr('See you at the next conference.', 'Wir sehen uns auf der nächsten Konferenz.')], lose: [tr('See you next summer. And the one after that. All of them, really.', 'Bis nächsten Sommer. Und den danach. Eigentlich bis zu allen.'), tr('Fine. I will be carbon neutral by 2070.', 'Na gut. Bis 2070 bin ich klimaneutral.')],
-    says: { phase: [tr('+2.0 degrees. Cosy, right?', '+2,0 Grad. Kuschelig, oder?'), tr('+3.0 DEGREES!', '+3,0 GRAD!')] },
+    says: {
+      phase: [tr('+2.0 degrees. Cosy, right?', '+2,0 Grad. Kuschelig, oder?'), tr('+3.0 DEGREES!', '+3,0 GRAD!')],
+      greenwash: [tr('Look, I am green now!', 'Guckt mal, ich bin jetzt grün!'), tr('Certified climate neutral. By me.', 'Zertifiziert klimaneutral. Von mir.'), tr('For every punch I plant a tree. A small one.', 'Für jeden Schlag pflanze ich einen Baum. Einen kleinen.')],
+      greenwash_off: [tr('Hey! That was the expensive paint!', 'He! Das war die teure Farbe!'), tr('It was the thought that counted.', 'Der Wille zählt doch.')],
+    },
   },
   ruprecht: {
     id: 'ruprecht', boss: true, name: tr('Knecht Ruprecht', 'Knecht Ruprecht'), title: tr('Owner, Founder, Cause of Death', 'Inhaber, Gründer, Todesursache'), voice: 'ruprecht', style: st('balanced', { special: 0.65, zoning: 0.45, throws: 0.45 }), loadout: {}, traits: [], music: 'ruprecht',
