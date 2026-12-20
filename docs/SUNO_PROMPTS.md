@@ -1,11 +1,11 @@
 # Suno-Prompts für die Musik von „Rage of the Snowman“
 
-Zwölf Stücke, für jeden Platz im Spiel eins. Fünf davon sind Weihnachts-Hardstyle oder härter: **1, 5, 8, 9 und 10**.
+Dreizehn Stücke: zwölf für die festen Plätze im Spiel und ein Insider-Lied. Fünf davon sind Weihnachts-Hardstyle oder härter: **1, 5, 8, 9 und 10**.
 
 ## So geht's
 
 1. In Suno **Custom Mode** einschalten und das neueste Modell wählen.
-2. Pro Stück **Title**, **Style** und **Exclude** kopieren. **Instrumental einschalten**, außer bei Nr. 1. Dort kommt der Text ins Feld **Lyrics**.
+2. Pro Stück **Title**, **Style** und **Exclude** kopieren. **Instrumental einschalten**, außer bei Nr. 1 und Nr. 13. Dort kommt der Text ins Feld **Lyrics**.
 3. Suno macht pro Durchgang mehrere Versionen. Auf der Webseite anhören und nur den Gewinner herunterladen.
 4. Datei umbenennen (Name steht bei jedem Stück, z. B. `boss.mp3`) und hier ablegen:
    `/home/leo/proj/jamsAreMyJam/wintergenjam2026/.work/musik/`
@@ -39,7 +39,7 @@ Das Aushängeschild. Der Refrain soll nach einmal Hören hängen bleiben. Instru
 
 **Title**
 ```text
-Rage of the Snowman
+Rage My Little Snowman
 ```
 **Style**
 ```text
@@ -56,34 +56,44 @@ trap, lo-fi, acoustic ballad, autotune rap, fade out
 They gave me a carrot.
 They gave me a scarf.
 Then somebody... gave me a chainsaw.
+Merry Christmas.
 
 [Build-up: claps, snare roll, rising synth]
 Roll it! Pack it! Stack it up high!
 Roll it! Pack it! Snowballs in the sky!
 Three! Two! One!
 
-[Drop: hardstyle kick, euphoric lead, crowd shouts]
-RAGE! RAGE! RAGE OF THE SNOWMAN!
-RAGE! RAGE! RAGE OF THE SNOWMAN!
-Ho! Ho! Ho!
+[Drop: hardstyle kick, euphoric lead, festival crowd sings along]
+Rage, my little snowman!
+Swing it while you're frozen!
+Merry Christmas! (Hey! Hey!)
+Rage, my little snowman!
+You're the one they've chosen!
+Merry Christmas! (Ho! Ho! Ho!)
 
-[Break: music box, soft choir, no drums]
+[Break: music box, soft children's choir, no drums]
 Silent night, broken light,
 someone started a snowball fight.
 Carrot nose and button eyes,
 not one of us will apologize.
+Merry Christmas...
 
 [Build-up: snare roll, crowd clapping, rising synth]
 Roll it! Pack it! Stack it up high!
 Roll it! Pack it! Somebody's gonna fly!
 Three! Two! One!
 
-[Drop: hardstyle kick, euphoric lead, crowd shouts]
-RAGE! RAGE! RAGE OF THE SNOWMAN!
-RAGE! RAGE! RAGE OF THE SNOWMAN!
-Ho! Ho! Ho!
+[Drop: hardstyle kick, euphoric lead, festival crowd sings along]
+Rage, my little snowman!
+Swing it while you're frozen!
+Merry Christmas! (Hey! Hey!)
+Rage, my little snowman!
+You're the one they've chosen!
+Merry Christmas! (Ho! Ho! Ho!)
 
 [End: hard stop, one last sleigh bell]
+[Spoken word: deep grumpy voice]
+...and a happy new ice age.
 ```
 
 ## 2. `shop` – Knecht Ruprechts Tools for Destruction
@@ -271,4 +281,76 @@ Very short sad comedy jingle, about 10 seconds, 70 BPM. Starts immediately with 
 **Exclude**
 ```text
 vocals, singing, drums, long intro, fade out
+```
+
+## 13. `pylon` – Das Pylon-Lied (Eurodance-Trash, mit Gesang)
+
+Insider für alle, die beim Jam mitmachen: Ohne Pylon kein Preis. Klingt zweideutig, meint aber die ganze Zeit einen Verkehrskegel. `record`, `commit` und `push` sind die Befehle des Programms. Läuft im Abspann und immer dann, wenn man den Verkehrskegel als Hut trägt. Instrumental **aus**.
+
+**Title**
+```text
+Look at My Pylon
+```
+**Style**
+```text
+Trashy 2000s hands-up eurodance party track, 142 BPM, gloriously cheap and silly. Plastic synth brass hook everybody can shout along to, bouncy offbeat bass, claps, four-on-the-floor kick, reversing truck beeps, airhorn, sleigh bells. Deadpan serious male speaking voice with a thick German accent in the verses, unimpressed female voice in verse two, big drunk party crowd in the chorus, robot voice in the bridge. Tongue-in-cheek, innocent, very catchy. Constant tempo, hard ending, no fade-out
+```
+**Exclude**
+```text
+explicit lyrics, rap, trap, ballad, heavy metal, fade out
+```
+**Lyrics**
+```text
+[Intro: traffic noise, reversing truck beeps, cheap synth brass]
+[Spoken word: very serious male voice]
+Excuse me.
+Do you like... my pylon?
+
+[Verse 1: deadpan male voice, bouncy bass]
+It is orange. It is tall.
+It is standing in the hall.
+It has stripes, and how they shine!
+You can look, but it is mine.
+
+[Pre-Chorus: rising synth, crowd claps]
+Don't be nervous, don't be shy,
+everybody slows right by!
+
+[Chorus: party crowd, synth brass hook]
+Look at my pylon! (Oh!)
+Do you like my pylon? (Oh, oh!)
+Look at my pylon! (Oh!)
+It's regulation size!
+Look at my pylon! (Oh!)
+Do you like my pylon? (Oh, oh!)
+No pylon, no party!
+No pylon, no prize!
+
+[Verse 2: unimpressed female voice]
+Now he wears it on his head.
+"It's for safety," so he said.
+Stands out there in snow and sleet.
+He is blocking the whole street.
+
+[Bridge: robot voice, drums drop out]
+First I record it.
+Then I commit.
+And then...
+I push it.
+[Crowd]
+Push it! Push it! Push it! Push it!
+
+[Chorus: party crowd, synth brass hook, airhorn]
+Look at my pylon! (Oh!)
+Do you like my pylon? (Oh, oh!)
+Look at my pylon! (Oh!)
+It's regulation size!
+Look at my pylon! (Oh!)
+Do you like my pylon? (Oh, oh!)
+No pylon, no party!
+No pylon, no prize!
+
+[Music stops suddenly]
+[Spoken word: very serious male voice]
+It is a traffic cone.
 ```

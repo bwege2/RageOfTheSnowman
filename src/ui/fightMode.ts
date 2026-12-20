@@ -54,7 +54,9 @@ export class FightMode implements Mode {
     m.hud = new Hud(s, o.defs, o.info, { rounds: o.rounds, boss: o.boss, time: o.time, tag: o.tag }); m.el.append(m.hud.el);
     o.prepare?.(m);
     await m.portraits();
-    app.setMode(m); void audio.music(o.music);
+    // whoever wears the pylon gets the song about the pylon. Bosses have no sense of humour
+    const cone = !o.boss && audio.owns('pylon') && (o.humans ?? [0]).some((i) => o.defs[i].loadout.hat === 'cone');
+    app.setMode(m); void audio.music(cone ? 'pylon' : o.music);
     return m;
   }
   /** two small pictures of the heads, taken with the real models */

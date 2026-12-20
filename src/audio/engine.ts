@@ -6,7 +6,7 @@ interface SfxOpts { x?: number; gain?: number; pitch?: number; delay?: number }
 
 export class AudioEngine {
   private ac: AudioContext | null = null;
-  private master!: GainNode; private bSfx!: GainNode; private bMusic!: GainNode; private bVoice!: GainNode; private bCrowd!: GainNode; private duckNode!: GainNode; private filter!: BiquadFilterNode;
+  private master!: GainNode; private out!: DynamicsCompressorNode; private bSfx!: GainNode; private bMusic!: GainNode; private bVoice!: GainNode; private bCrowd!: GainNode; private duckNode!: GainNode; private filter!: BiquadFilterNode;
   private buffers = new Map<string, AudioBuffer>();
   private waiting = new Map<string, Promise<AudioBuffer | null>>();
   private man: SfxManifest | null = null;
@@ -28,7 +28,7 @@ export class AudioEngine {
       if (!AC) return;
       const ac = (this.ac = new AC({ latencyHint: 'interactive' }));
       const comp = ac.createDynamicsCompressor(); comp.threshold.value = -9; comp.knee.value = 8; comp.ratio.value = 6; comp.attack.value = 0.002; comp.release.value = 0.14;
-      this.master = ac.createGain(); this.master.connect(comp); comp.connect(ac.destination);
+      this.out = comp; this.master = ac.createGain(); this.master.connect(comp); comp.connect(ac.destination);
       this.filter = ac.createBiquadFilter(); this.filter.type = 'lowpass'; this.filter.frequency.value = 20000; this.filter.connect(this.master);
       this.duckNode = ac.createGain(); this.duckNode.connect(this.filter);
       this.bMusic = ac.createGain(); this.bMusic.connect(this.duckNode);
@@ -41,10 +41,12 @@ export class AudioEngine {
     }
     if (this.ac.state === 'suspended') void this.ac.resume();
   }
+  /** head room: a knock-out plays ten sounds at once, the limiter should only touch the peaks */
+  private static readonly TRIM = { sfx: 0.7, voice: 0.8, crowd: 0.8 };
   applyVolume(): void {
     if (!this.ac) return;
-    const t = this.ac.currentTime, v = this.vol;
-    this.master.gain.setTargetAtTime(this.muted ? 0 : v.master, t, 0.02); this.bMusic.gain.setTargetAtTime(v.music, t, 0.05); this.bSfx.gain.setTargetAtTime(v.sfx, t, 0.02); this.bCrowd.gain.setTargetAtTime(v.sfx, t, 0.02); this.bVoice.gain.setTargetAtTime(v.voice, t, 0.02);
+    const t = this.ac.currentTime, v = this.vol, T = AudioEngine.TRIM;
+    this.master.gain.setTargetAtTime(this.muted ? 0 : v.master, t, 0.02); this.bMusic.gain.setTargetAtTime(v.music, t, 0.05); this.bSfx.gain.setTargetAtTime(v.sfx * T.sfx, t, 0.02); this.bCrowd.gain.setTargetAtTime(v.sfx * T.crowd, t, 0.02); this.bVoice.gain.setTargetAtTime(v.voice * T.voice, t, 0.02);
   }
   async loadManifests(): Promise<void> {
     const get = async <T>(f: string) => { try { const r = await fetch(BASE + f); return r.ok ? ((await r.json()) as T) : null; } catch { return null; } };
@@ -119,6 +121,8 @@ export class AudioEngine {
   }
   stopLoops(): void { for (const id of [...this.loops.keys()]) this.loop(id, 'saw_idle', 0); }
 
+  /** true if this place has a track of its own and does not just borrow one */
+  owns(name: MusicName): boolean { return !!this.mus?.[name]?.file.includes(name); }
   async music(name: MusicName | null, fade = 0.6): Promise<void> {
     if (this.wanted === name) return;
     this.wanted = name;

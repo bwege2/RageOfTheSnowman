@@ -1,4 +1,5 @@
 // Direct jumps to a screen: /?go=menu|shop|arena|tutorial|training|versus|cpu|perk|result|options|controls|moves|title&lang=de&coal=500
+import { audio } from '../audio/engine.ts';
 import { app } from '../ui/app.ts';
 import { Arena } from '../ui/arena.ts';
 import { save } from '../game/save.ts';
@@ -33,7 +34,7 @@ function errand(screen: string, log: string[]): boolean {
 }
 
 export async function jump(go: string, q: URLSearchParams): Promise<void> {
-  Object.assign(globalThis, { auto });
+  Object.assign(globalThis, { auto, __audio: audio });
   if (q.has('lang')) save.settings.lang = q.get('lang') as 'en' | 'de'; if (q.has('coal')) save.coal = Number(q.get('coal')); if (q.has('free')) save.firstFree = true; if (q.has('beaten')) save.beaten = q.get('beaten')!.split(',');
   for (const kv of (q.get('wear') ?? '').split(',').filter(Boolean)) { const [k, v] = kv.split(':'); (save.loadout as unknown as Record<string, string>)[k] = v; }
   if (q.has('diff')) save.settings.difficulty = Number(q.get('diff')) as typeof save.settings.difficulty;

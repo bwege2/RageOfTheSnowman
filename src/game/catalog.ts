@@ -71,7 +71,7 @@ export const ITEMS: Item[] = [
   hat('none', 0, tr('Nothing', 'Nichts'), tr('Bold. And cold.', 'Mutig. Und kalt.')),
   hat('tophat', 60, tr('Top Hat', 'Zylinder'), tr('For gentlemen with anger issues.', 'Für Herren mit Aggressionsproblem.')),
   hat('santa', 80, tr('Santa Hat', 'Weihnachtsmütze'), tr('Stolen. Obviously.', 'Geklaut. Natürlich.')),
-  hat('cone', 50, tr('Traffic Cone', 'Leitkegel'), tr('From a construction site that has been finished since never.', 'Von einer Baustelle, die seit 2011 fast fertig ist.')),
+  hat('cone', 50, tr('Pylon', 'Pylon'), tr('Required by the rules. Nobody knows why. Comes with its own song.', 'Laut Regelwerk vorgeschrieben. Keiner weiß, warum. Mit eigenem Lied.')),
   hat('chef', 60, tr('Chef Hat', 'Kochmütze'), tr('Yes, chef. No, chef. BONK, chef.', 'Ja, Chef. Nein, Chef. BONK, Chef.')),
   hat('ushanka', 80, tr('Fur Hat', 'Fellmütze'), tr('Warm ears, cold heart.', 'Warme Ohren, kaltes Herz.')),
   hat('party', 40, tr('Party Hat', 'Partyhut'), tr('For the party nobody came to.', 'Für die Feier, zu der keiner kam.')),

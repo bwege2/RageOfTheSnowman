@@ -27,7 +27,7 @@ export class FightRunner {
   stepper: ((w: World) => boolean) | null = null;
   constructor(w: World, scene: FightScene, sources: [Source, Source]) { this.w = w; this.scene = scene; this.sources = sources; }
 
-  slowmo(to: number, seconds: number): void { this.slow = { left: seconds, to }; audio.muffle(0.55); audio.sfx('slowmo_in', { gain: 0.6 }); }
+  slowmo(to: number, seconds: number): void { this.slow = { left: seconds, to }; audio.muffle(0.55); audio.sfx('slowmo_in', { gain: 0.4 }); }
 
   tick(): void {
     const w = this.w, v = this.scene.views;

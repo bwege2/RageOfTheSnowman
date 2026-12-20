@@ -11,13 +11,13 @@ import { fft } from './sfx/lib/dsp.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const SRC = process.env.MUSIC_SRC ?? join(ROOT, '.work/musik'), PUB = process.env.MUSIC_OUT ?? join(ROOT, 'public/audio');
-const SLOTS = ['title', 'shop', 'training', 'yard', 'market', 'factory', 'summit', 'boss', 'sun', 'ruprecht', 'victory', 'gameover'];
+const SLOTS = ['title', 'shop', 'training', 'yard', 'market', 'factory', 'summit', 'boss', 'sun', 'ruprecht', 'victory', 'gameover', 'pylon'];
 const STINGS = new Set(['victory', 'gameover']);
 /** who steps in when a slot has no track of its own (first one that exists) */
 const STAND_IN = {
   title: ['yard', 'market', 'boss'], shop: ['training', 'title', 'market'], training: ['shop', 'title', 'yard'],
   yard: ['market', 'factory', 'title'], market: ['yard', 'summit', 'title'], factory: ['summit', 'yard', 'boss'], summit: ['factory', 'market', 'boss'],
-  boss: ['ruprecht', 'sun', 'factory', 'yard', 'title'], sun: ['boss', 'ruprecht', 'summit', 'title'], ruprecht: ['boss', 'sun', 'factory', 'title'],
+  boss: ['ruprecht', 'sun', 'factory', 'yard', 'title'], sun: ['boss', 'ruprecht', 'summit', 'title'], ruprecht: ['boss', 'sun', 'factory', 'title'], pylon: ['title', 'market', 'shop'],
 };
 const SR = 44100, TARGET = -16, KBIT = 160, MARGIN = 0.15;
 

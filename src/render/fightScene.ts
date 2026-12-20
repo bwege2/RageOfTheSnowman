@@ -228,7 +228,7 @@ export class FightScene {
   private audience(w: World, dt: number, real: number): void {
     const n = FightScene.PEOPLE[this.opts.stage] ?? 0; if (!n || dt <= 0) return;
     this.mood *= Math.exp(-real * 0.8);
-    audio.loop('crowd', 'crowd_loop', n * (this.inCine ? 0.12 : 0.22 + 0.6 * this.mood), 1 + 0.06 * this.mood);
+    audio.loop('crowd', 'crowd_loop', n * (this.inCine ? 0.15 : 0.3 + 0.7 * this.mood), 1 + 0.06 * this.mood);
     // nobody paid to see two snowmen look at each other
     if (w.phase !== 'fight' || this.inCine || w.f.some((f) => f.combo > 0 || f.hitstop > 0 || f.state === 'attack' || f.state === 'down')) this.dull = 0;
     else if ((this.dull += dt) > 6.5) { this.dull = -4; this.crowdSays('crowd_boo', 0.75, 0.2); }
@@ -348,7 +348,7 @@ export class FightScene {
       case 'phase': if (e.p === 'fight') this.stage.react('round', 0); break;
       case 'ko': {
         const l = e.who >= 0 ? w.f[e.who as 0 | 1] : null; this.stage.react('ko', l?.x ?? 0); this.crowdSays(e.by === 'time' ? 'crowd_boo' : 'crowd_cheer', 1, 1, e.by === 'time' ? 1.2 : 0.7);
-        if (l && e.by === 'ko') { const v = this.views[l.id]; V.spawn('ko', { x: l.x, y: l.y + 1, z: -0.45, dir: -l.facing, scale: 1.4 }); V.spawn('snow_burst', { x: l.x, y: l.y + 1, z: 0.2, dir: -l.facing, scale: 2.2 }); v.flashNow(0xffffff, 1); this.voice(l.id, 'ko', l.x, true); audio.sfx('ko_boom'); C.shake(0.95, -l.facing, 0.5); C.zoom(1.5); this.center(l.x, 1.1); this.radial = 0.22; this.chroma = 0.05; this.impactFrames(7); }
+        if (l && e.by === 'ko') { const v = this.views[l.id]; V.spawn('ko', { x: l.x, y: l.y + 1, z: -0.45, dir: -l.facing, scale: 1.4 }); V.spawn('snow_burst', { x: l.x, y: l.y + 1, z: 0.2, dir: -l.facing, scale: 2.2 }); v.flashNow(0xffffff, 1); this.voice(l.id, 'ko', l.x, true); audio.sfx('ko_boom', { gain: 0.8 }); C.shake(0.95, -l.facing, 0.5); C.zoom(1.5); this.center(l.x, 1.1); this.radial = 0.22; this.chroma = 0.05; this.impactFrames(7); }
         break;
       }
       case 'melt': V.spawn('melt', { x: e.x, y: e.y, z: 0.2, dir: 1, scale: 0.5 }); break;

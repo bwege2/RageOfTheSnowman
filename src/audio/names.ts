@@ -51,7 +51,7 @@ export const ANNOUNCER = {
 } as const;
 export type AnnouncerLine = keyof typeof ANNOUNCER;
 
-export const MUSIC = ['title', 'shop', 'yard', 'market', 'factory', 'summit', 'boss', 'sun', 'ruprecht', 'training', 'victory', 'gameover'] as const;
+export const MUSIC = ['title', 'shop', 'yard', 'market', 'factory', 'summit', 'boss', 'sun', 'ruprecht', 'training', 'victory', 'gameover', 'pylon'] as const;
 export type MusicName = (typeof MUSIC)[number];
 
 export interface SfxManifest {
