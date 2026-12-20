@@ -81,6 +81,7 @@ export const FOES: Record<CostumeId, Opponent> = {
     hint: tr('Throws parcels. Some contain explosives, most contain shoes.', 'Wirft Pakete. Manche mit Sprengstoff, die meisten mit Schuhen.'),
     intro: [tr('Sorry we missed you. We never rang.', 'Wir haben Sie leider nicht angetroffen. Geklingelt haben wir auch nicht.'), tr('Sign here. And here. And hold still.', 'Einmal hier unterschreiben. Und stillhalten.')],
     win: [tr('I left you with a neighbour.', 'Ich habe dich beim Nachbarn abgegeben.')], lose: [tr('Please rate your victory from one to five.', 'Bitte bewerten Sie Ihren Sieg von eins bis fünf.'), tr('Forty more stops today…', 'Noch vierzig Stopps heute …')],
+    says: { miss: [tr('Sorry, we missed you!', 'Leider nicht angetroffen!'), tr('We will try again tomorrow.', 'Neuer Zustellversuch: morgen.'), tr('Then I will leave it at the petrol station.', 'Dann geb ich es halt an der Tankstelle ab.')] },
   },
   nils: {
     id: 'nils', boss: false, name: tr('Namaste Nils', 'Namaste-Nils'), title: tr('Mindset Coach, Very Calm', 'Achtsamkeitstrainer, SEHR ruhig'), voice: 'snowman', style: st('turtle', { parry: 0.95, aggression: 0.4 }), loadout: { armR: 'sword', armL: 'twig', base: 'spring', back: 'scarf' }, traits: ['levitate'], hp: 0.95, mods: { frostRegen: 1.3 },

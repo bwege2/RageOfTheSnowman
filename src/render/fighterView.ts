@@ -111,6 +111,7 @@ export class FighterView {
 
   // ---------------------------------------------------------------------------------------------- clip selection
 
+  private lost = false;
   private was = { x: 0, y: 0, state: '' as string, slot: null as string | null, mt: 0, t: 0 };
   private back = 0;
   /** call before every simulated tick */
@@ -269,6 +270,10 @@ export class FighterView {
     else if (f.armor > 0 && f.state === 'attack') { fx.flashColor.value.setHex(0x62d8ff); fx.flashAmount.value = Math.max(fx.flashAmount.value, 0.1 + 0.08 * Math.sin(time * 40)); }
     else if (f.perfect > 0 && w.freeze > 0) { fx.flashColor.value.setHex(0x9adfff); fx.flashAmount.value = Math.max(fx.flashAmount.value, 0.25); }
     if (f.poison > 0) { fx.flashColor.value.setHex(0xe8e21a); fx.flashAmount.value = Math.max(fx.flashAmount.value, 0.14); }
+
+    // Harald has it
+    const lost = f.noseless > 0;
+    if (lost !== this.lost) { this.lost = lost; const h = this.parts.head; if (h?.hidesNose) h.object.visible = !lost; else this.body.setNoseVisible(!lost); }
 
     // parts
     const mv = f.state === 'attack' ? this.def.moves[f.slot!] ?? null : null;

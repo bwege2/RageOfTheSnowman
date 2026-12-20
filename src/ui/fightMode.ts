@@ -9,7 +9,7 @@ import type { Opponent } from '../game/opponents.ts';
 import { TAUNTS } from '../game/opponents.ts';
 import { INSULTS } from '../net/insults.ts';
 import { save } from '../game/save.ts';
-import type { FighterDef, GameEvent, World, WorldOpts } from '../sim/types.ts';
+import type { FighterDef, GameEvent, Slot, World, WorldOpts } from '../sim/types.ts';
 import { createWorld } from '../sim/world.ts';
 import { app, type Mode, type Screen } from './app.ts';
 import { div, raf } from './dom.ts';
@@ -50,7 +50,7 @@ export class FightMode implements Mode {
     const s = m.scene; s.flashes = save.settings.flashes ? 1 : 0; s.camera.shakeAmount = save.settings.shake; s.camera.resize(app.aspect);
     await s.load(o.defs, { stage: o.stage, heat: o.heat, voices: o.voices });
     m.w = createWorld(o.defs, { time: 99, intro: 1e9, ...o.opts }, o.seed ?? (Math.random() * 1e9) | 0, o.start ?? []);
-    m.run = new FightRunner(m.w, s, o.sources(m.w)); m.run.onEvent = (e, w) => m.event(e, w); m.run.onTick = (w) => { input.endTick(); m.aim(w); o.onTick?.(w, m); };
+    m.run = new FightRunner(m.w, s, o.sources(m.w)); m.run.onEvent = (e, w) => m.event(e, w); m.run.onTick = (w) => { input.endTick(); m.aim(w); m.missed(w); o.onTick?.(w, m); };
     m.hud = new Hud(s, o.defs, o.info, { rounds: o.rounds, boss: o.boss, time: o.time, tag: o.tag }); m.el.append(m.hud.el);
     o.prepare?.(m);
     await m.portraits();
@@ -86,6 +86,14 @@ export class FightMode implements Mode {
     if (!this.paused) { this.finale(dt); this.alarm(dt); }
   }
   /** the best moment: ten ticks after the loser has taken off */
+  /** Dennis is sorry whenever he does not meet anybody */
+  private swing: { slot: string; hit: boolean } | null = null; private sorry = 0;
+  private missed(w: World): void {
+    const l = this.o.foe?.says?.miss, f = w.f[1], s = this.swing; if (!l) return; if (this.sorry > 0) this.sorry--;
+    if (f.state === 'attack' && f.slot) { if (s?.slot !== f.slot || f.mt <= 1) this.swing = { slot: f.slot, hit: f.contact > 0 }; else if (f.contact > 0) s.hit = true; return; }
+    this.swing = null; if (!s || s.hit || this.sorry || w.phase !== 'fight' || (f.state !== 'idle' && f.state !== 'walkF' && f.state !== 'walkB') || !w.defs[1].moves[s.slot as Slot]?.hits.length) return;
+    this.sorry = 400; this.hud.say(1, t(pickOne(l)), 1.7);
+  }
   private aim(w: World): void { if (this.photoIn > 0 && w.f.every((f) => f.hitstop <= 0) && --this.photoIn === 0) this.ready = true; }
   private snap(): void {
     const s = app.pipeline.renderer.domElement, c = document.createElement('canvas'); c.width = 464; c.height = 290;
