@@ -64,6 +64,10 @@ export class FighterView {
   /** extra size from gimmicks (reached slowly) and a sideways stagger in degrees (fades out) */
   grow = 1; tilt = 0; private grown = 1;
   victory = 0;
+  /** how far the upper body gives way because the other one stands too close (metres, see FightScene.crowd) */
+  crowd = 0;
+  /** poses that may give way; attacks and reactions keep their shape */
+  static soft = new Set(['idle', 'walkF', 'walkB', 'guard', 'crouch', 'parry', 'block', 'intro', 'prejump']);
   /** secret: size of all heads */
   static heads = 1;
   readonly def: FighterDef;
@@ -223,6 +227,7 @@ export class FighterView {
     const sc = (ov?.scale ?? 1) * this.scale * this.grown;
     // Nils really does hover. A bit
     const hover = this.def.traits.includes('levitate') && !this.def.boss && f.state !== 'down' && f.state !== 'getup' && f.hp > 0 ? 0.1 + Math.sin(time * 2.1) * 0.03 : 0;
+    if (this.crowd > 0.001) { P.lean -= this.crowd * 44; P.mx -= this.crowd * 0.12; P.hx -= this.crowd * 0.26; P.hnod -= this.crowd * 22; }
     const heads = FighterView.heads; if (heads > 1) P.hy += 0.16 * (heads - 1);
     applyPose(this.body, P, { x: x + ox, y: y + hover, z: ov?.z ?? 0, facing, lift, rolling: this.roll, scale: sc });
     if (heads > 1) this.body.head.scale.multiplyScalar(heads);

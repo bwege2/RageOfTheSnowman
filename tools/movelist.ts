@@ -1,6 +1,9 @@
 // Writes docs/MOVES.md from the simulation data: node tools/movelist.ts
 import { writeFileSync } from 'node:fs';
 import { D } from './lab.ts';
+import { BOSS_STATS, bossMoves } from '../src/sim/moves/bosses.ts';
+import { bossDef } from '../src/game/opponents.ts';
+import type { BossId } from '../src/assets/contracts.ts';
 import { ARMS, BACKS, BASES, HEADS } from '../src/sim/loadout.ts';
 import type { Move, Slot } from '../src/sim/types.ts';
 
@@ -21,5 +24,11 @@ s += '\n## Right arm (heavy)\n'; for (const a of ARMS) s += table(a, g(D({ armR:
 s += '\n## Lower body\n'; for (const b of BASES) s += table(b, g(D({ base: b }).moves, ['stB', 'crB', 'airB']));
 s += '\n## Head\n'; for (const h of HEADS) s += table(h, g(D({ head: h }).moves, ['spN', 'spN+']));
 s += '\n## Back\n'; for (const k of BACKS) s += table(k, g(D({ back: k }).moves, ['spD', 'spD+', 'spA']));
+s += '\n## Bosses\n\nThey follow the same rules, hit harder and announce it longer. Universal moves as above unless listed.\n';
+const common = D().moves;
+for (const id of Object.keys(BOSS_STATS) as BossId[]) {
+  const d = bossDef(id), m = bossMoves(id), slots = (Object.keys(key) as Slot[]).filter((k) => m[k] && m[k]!.id !== common[k]?.id);
+  s += `\nMass ${d.maxHp}, damage x${d.mods.dmg}, walks ${(d.walkF * 60).toFixed(1)} m/s, traits: ${d.traits.join(', ') || 'none'}\n`.replace(/^/, `\n### ${id}\n`) + table('Moves', g(m, slots)).replace(/^\n### Moves\n/, '');
+}
 writeFileSync(new URL('../docs/MOVES.md', import.meta.url), s);
 console.log('docs/MOVES.md', s.split('\n').length, 'lines');

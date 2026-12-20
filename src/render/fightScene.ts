@@ -102,11 +102,20 @@ export class FightScene {
 
   // ---------------------------------------------------------------------------------------------- per frame
 
+  /** two round heads do not fit into one place: whoever is not busy leans back until there is room */
+  private crowd(w: World, dt: number): void {
+    const [va, vb] = this.views, [a, b] = w.f, soft = (f: Fighter) => FighterView.soft.has(f.state) && f.y <= 0.02;
+    const gap = Math.abs(va.headPos.x - vb.headPos.x) - va.crowd - vb.crowd, high = Math.abs(va.headPos.y - vb.headPos.y) < 0.45, sa = soft(a), sb = soft(b), n = (sa ? 1 : 0) + (sb ? 1 : 0);
+    const need = !w.cine && high && n > 0 && a.facing !== b.facing && a.y <= 0.02 && b.y <= 0.02 ? Math.max(0, (va.body.dims.headR + vb.body.dims.headR) * va.scale * 1.12 - gap) : 0, k = Math.min(1, dt * 16);
+    va.crowd += ((sa ? Math.min(0.3, need / n) : 0) - va.crowd) * k; vb.crowd += ((sb ? Math.min(0.3, need / n) : 0) - vb.crowd) * k;
+  }
+
   /** dt: seconds of fight time (slow motion included), real: seconds of wall clock time */
   update(w: World, dt: number, real: number, time: number, alpha = 1): void {
     const [a, b] = w.f, frozen = w.freeze > 0;
     this.director.update(w, dt, time);
     this.views[0].update(a, w, dt, time, frozen || a.hitstop > 0, alpha); this.views[1].update(b, w, dt, time, frozen || b.hitstop > 0, alpha);
+    this.crowd(w, real);
     this.camera.update(a.x, a.y, b.x, b.y, real, time);
     audio.listenX = this.camera.state.x;
     const mx = (a.x + b.x) / 2;
