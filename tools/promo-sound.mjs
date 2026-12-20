@@ -4,9 +4,9 @@
 import { execFileSync } from 'node:child_process'; import { copyFileSync, readFileSync, mkdirSync } from 'node:fs';
 const film = process.argv[2] ?? 'pylon', dir = '.work/promo', SR = 48000, M = '.work/musik/';
 const read = (f, from = 0, len) => { const r = execFileSync('ffmpeg', ['-v', 'error', ...(from ? ['-ss', String(from)] : []), ...(len ? ['-t', String(len)] : []), '-i', f, '-ac', '2', '-ar', String(SR), '-f', 'f32le', '-'], { maxBuffer: 1e9 }); return new Float32Array(r.buffer.slice(r.byteOffset, r.byteOffset + r.length)); };
-// [file, from, length, where in the film]; pieces are cut on the beat and overlap a little
+// [file, from, length, where in the film]; pieces are cut on the beat and overlap a little. skip: seconds cut off the front of picture and sound
 const PLAN = {
-  pylon: { len: 66, music: [['Look at My Pylon.mp3', 64, 66, 0]], sfx: 0.34 },
+  pylon: { len: 66, music: [['Look at My Pylon.mp3', 64, 66, 0]], sfx: 0.34, skip: 1 },
   rage: { len: 29.95, music: [['Rage My Little Snowman.mp3', 4.858, 2.4, 0], ['Rage My Little Snowman.mp3', 9.658, 2.4, 2.4], ['Rage My Little Snowman.mp3', 12.858, 4.8, 4.8], ['Rage My Little Snowman.mp3', 17.858, 1.6, 9.6], ['Rage My Little Snowman.mp3', 99.658, 1.6 + 14.4, 11.2], ['Rage My Little Snowman.mp3', 139.858, 2.75, 27.2]], sfx: 0.34 },
 }[film];
 const N = Math.round(PLAN.len * SR), out = new Float32Array(N * 2), FX = new Float32Array(N * 2), fade = 0.02;
@@ -24,9 +24,11 @@ for (const e of JSON.parse(readFileSync(`${dir}/${film}.sounds.json`))) {
 // soft limit, so that a pile of blows never crackles
 let peak = 0; for (let i = 0; i < out.length; i++) { out[i] = 0.89 * Math.tanh((out[i] * 0.86 + Math.tanh(FX[i] * 1.2) * 0.42) * 1.62); peak = Math.max(peak, Math.abs(out[i])); }
 const end = Math.round(0.35 * SR); for (let i = 0; i < end; i++) { const g = i / end, k = N - 1 - i; out[k * 2] *= g; out[k * 2 + 1] *= g; }
+const skip = PLAN.skip ?? 0, sound = out.subarray(Math.round(skip * SR) * 2);
+if (skip) for (let i = 0, n = Math.round(0.015 * SR); i < n; i++) { sound[i * 2] *= i / n; sound[i * 2 + 1] *= i / n; }
 mkdirSync('release/promo', { recursive: true });
 const enc = process.env.ENC ? process.env.ENC.split(' ') : ['-c:v', 'libopenh264', '-b:v', '16M', '-maxrate', '24M', '-profile:v', 'high', '-g', '120', '-pix_fmt', 'yuv420p'];
 // KEEP=1: only the sound is new, the encoded picture stays
 const keep = !!process.env.KEEP; if (keep) copyFileSync(`release/promo/${film}.mp4`, `${dir}/${film}.old.mp4`);
-execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', keep ? `${dir}/${film}.old.mp4` : `${dir}/${film}.mkv`, '-f', 'f32le', '-ar', String(SR), '-ac', '2', '-i', '-', '-map', '0:v', '-map', '1:a', ...(keep ? ['-c:v', 'copy'] : ['-vf', 'scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p', '-color_range', 'tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', ...enc]), '-c:a', 'aac', '-b:a', '256k', '-map_metadata', '-1', '-movflags', '+faststart', '-shortest', `release/promo/${film}.mp4`], { input: Buffer.from(out.buffer), maxBuffer: 1e9 });
+execFileSync('ffmpeg', ['-v', 'error', '-y', ...(skip && !keep ? ['-ss', String(skip)] : []), '-i', keep ? `${dir}/${film}.old.mp4` : `${dir}/${film}.mkv`, '-f', 'f32le', '-ar', String(SR), '-ac', '2', '-i', '-', '-map', '0:v', '-map', '1:a', ...(keep ? ['-c:v', 'copy'] : ['-vf', 'scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p', '-color_range', 'tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', ...enc]), '-c:a', 'aac', '-b:a', '256k', '-map_metadata', '-1', '-movflags', '+faststart', '-shortest', `release/promo/${film}.mp4`], { input: Buffer.from(sound.buffer, sound.byteOffset, sound.byteLength), maxBuffer: 1e9 });
 console.log(`${count} sounds, loudest ${peak.toFixed(2)}: release/promo/${film}.mp4`);
