@@ -200,14 +200,14 @@ function tree(): Set {
 }
 function glove(): Set {
   const g = { sfx: 'hit_boing' } as const;
-  const sp = move('spF', 'r.glove.sp', 'Extendo-Knuckle', { f: [15, 4, 36], part: 'armR', cancel: SP, dis: 1.4, hit: { box: [0.3, 0.92, 4.1, 1.32], dmg: 950, str: 4, adv: [0, -12], launch: [0.11, 0.09], jug: [1, 1, 3], word: 'BOING!', ...g }, info: 'Reaches across half the arena. Do not miss' });
+  const sp = move('spF', 'r.glove.sp', 'Extendo-Knuckle', { f: [15, 4, 36], part: 'armR', cancel: SP, dis: 1.4, hit: { box: [0.3, 0.92, 4.1, 1.32], dmg: 860, str: 4, adv: [0, -14], launch: [0.11, 0.09], jug: [1, 1, 3], word: 'BOING!', ...g }, info: 'Reaches across half the arena. Do not miss' });
   return {
     names: ['Spring Punch', 'Jack in the Box', 'From Above', 'Drop Punch'],
-    st: { f: [13, 4, 28], dis: 0.8, hit: { box: [0.3, 0.92, 2.5, 1.32], dmg: 800, str: 3, adv: [-1, -9], push: [1.2, 1.2], ...g } },
+    st: { f: [13, 4, 31], dis: 0.8, hit: { box: [0.3, 0.92, 2.5, 1.32], dmg: 770, str: 3, adv: [-1, -10], push: [1.2, 0.8], ...g } },
     cr: { f: [11, 4, 25], dis: 0.6, inv: [[7, 12, 'air']], hit: { box: [0.05, 0.8, 1.05, 2.7], dmg: 800, str: 3, adv: [0, -13], launch: [0.02, 0.2], jug: [1, 1, 1], ...g } },
     fw: { f: [18, 3, 22], dis: 0.6, hit: { box: [0.7, 0.3, 1.9, 2.0], dmg: 940, str: 3, level: 'over', adv: [2, -6], pc: { effect: 'crumple' }, ...g } },
     air: { f: [10, 5, 16], dis: 0.6, hit: { box: [0.1, -0.4, 1.6, 0.7], dmg: 720, str: 3, ...g } },
-    sp: [sp, od(sp, 'spF+', 'Extendo-Maximum', { inv: [[1, 14, 'proj']] }, (h) => ({ ...h, box: [0.3, 0.6, 6.4, 1.5], dmg: 1350, effect: 'wallbounce', launch: [0.14, 0.1] }))],
+    sp: [sp, od(sp, 'spF+', 'Extendo-Maximum', { inv: [[1, 14, 'proj']] }, (h) => ({ ...h, box: [0.3, 0.6, 6.4, 1.5], dmg: 1200, effect: 'wallbounce', launch: [0.14, 0.1] }))],
   };
 }
 function chicken(): Set {

@@ -25,7 +25,7 @@ export const BASE_MOVES: Record<BaseId, () => Moves> = {
     airB: move('airB', 'b.wheels.air', 'Parking Violation', { f: [9, 10, 12], part: 'base', stance: 'air', hit: { box: [-0.35, -0.15, 0.6, 0.7], dmg: 680, str: 2, level: 'over', stun: [19, 14], float: true, air: [0.024, 0.062] }, cancel: { chain: ['airH'], chainOn: 'hit', super: 'hit' } }),
   }),
   tracks: () => ({
-    stB: move('stB', 'b.tracks.st', 'Ram', { f: [10, 5, 17], part: 'base', motion: [[4, 13, 0.4]], cancel: MED, hit: { box: [0.1, 0.2, 0.9, 1.1], dmg: 820, str: 2, adv: [3, -3] } }),
+    stB: move('stB', 'b.tracks.st', 'Ram', { f: [10, 5, 17], part: 'base', motion: [[4, 13, 0.4]], cancel: MED, hit: { box: [0.1, 0.2, 0.9, 1.1], dmg: 760, str: 2, adv: [3, -4] } }),
     crB: move('crB', 'b.tracks.cr', 'Road Works', {
       f: [13, 12, 23], part: 'base', stance: 'crouch', motion: [[6, 24, 0.7]],
       hits: [13, 17, 22].map((f, i): H => ({ at: [f, f + 2], box: [0.05, 0.0, 1.0, 0.45], dmg: i === 2 ? 450 : 240, str: i === 2 ? 3 : 2, level: 'low', ...(i === 2 ? { adv: [0, -11] as [number, number], launch: [0.03, 0.07] as [number, number], kd: 'hard' as const } : { stun: [18, 15] as [number, number], push: [0.05, 0.08] as [number, number], stop: 6 }), jug: [2, 1, 0], sfx: 'hit_saw', chip: 25 })),
@@ -107,7 +107,7 @@ export const BACK_MOVES: Record<BackId, () => Move[]> = {
   },
   rocket: () => {
     const m = move('spD', 'k.rocket', 'Lift-Off', {
-      f: [8, 11, 24], part: 'back', jump: { f: 7, vx: 0.105, vy: 0.13, g: 0.0078 }, landing: 16, inv: [[1, 11, 'air']], cancel: SP,
+      f: [8, 11, 24], part: 'back', jump: { f: 7, vx: 0.105, vy: 0.13, g: 0.0078 }, landing: 12, inv: [[1, 11, 'air']], cancel: SP,
       hit: { box: [0.0, 0.7, 0.98, 1.9], dmg: 1300, str: 4, stun: [30, 14], launch: [0.05, 0.16], jug: [1, 1, 3] }, cues: [{ f: 3, sfx: 'rocket_ignite' }, { f: 7, vfx: 'rocket_boost', y: 0.6, x: -0.3 }], info: 'Flying headbutt, diagonally up',
     });
     const dive = move('spA', 'k.rocket.air', 'Re-Entry', { f: [10, 30, 10], part: 'back', stance: 'air', jump: { f: 9, vx: 0.13, vy: -0.11, g: 0.002 }, landing: 13, hit: { box: [0.0, -0.1, 0.8, 0.95], dmg: 900, str: 4, level: 'over', stun: [24, 14], air: [0.05, 0.1], jug: [1, 1, 2] }, cues: [{ f: 5, sfx: 'rocket_ignite' }] });
