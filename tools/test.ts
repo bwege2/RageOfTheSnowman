@@ -3,11 +3,12 @@
 import { arena, D, IN, measure, PRESS } from './lab.ts';
 import { ARMS, BACKS, BASES, buildDef, HEADS } from '../src/sim/loadout.ts';
 import { FROST_MAX, RAGE_MAX } from '../src/sim/consts.ts';
-import { inNeutral, step } from '../src/sim/step.ts';
-import type { FighterDef, Slot, World } from '../src/sim/types.ts';
+import { inNeutral, setState, spawnProj, step } from '../src/sim/step.ts';
+import type { FighterDef, ProjDef, Slot, World } from '../src/sim/types.ts';
 import { FOES, BOSSES, foeDef } from '../src/game/opponents.ts';
 import { STYLES } from '../src/game/ai.ts';
 import { KITS, trial } from './spam.ts';
+import { hunt } from './stuck.ts';
 import { cloneWorld, createWorld, hashWorld } from '../src/sim/world.ts';
 
 let pass = 0; const fails: string[] = [];
@@ -73,6 +74,16 @@ checkMoves('all', D(), ['impact']);
   let p2 = 0;
   run(w2, 40, tap(0, IN.RA), (i) => (i < 25 ? IN.PA : 0), () => { for (const e of w2.events) if (e.e === 'parry' && !e.perfect) p2++; });
   ok(p2 === 1, 'early parry is a normal parry');
+}
+{ // a shot that arrives during a throw does not tear the two apart, and nobody is left hanging in the air
+  const shot = Object.values(dummy.moves).flatMap((m) => m.proj ?? []).map(([, p]) => p).find((p) => p !== 'random' && p.kind === 'linear') as ProjDef;
+  const w = arena(D(), D(), 0.9); let sent = false, slam = false, torn = false;
+  run(w, 90, tap(0, IN.TH), 0, () => { const [a, b] = w.f; if (a.state === 'throwing' && a.t === 15 && !sent) { sent = true; spawnProj(w, b, shot, 0, a.x, 1); } if (a.state === 'hit' || a.state === 'airhit') torn = true; if (w.events.some((e) => e.e === 'state' && e.s === 'slam')) slam = true; });
+  ok(sent && slam && !torn, 'a throw goes on when a shot hits the thrower');
+  const v = arena(D(), D(), 0.9); let cut = false;
+  run(v, 260, tap(0, IN.TH), 0, () => { if (!cut && v.f[0].state === 'throwing' && v.f[0].t === 15) { cut = true; setState(v.f[0], 'idle'); } });
+  ok(cut && v.f[1].y === 0 && inNeutral(v.f[1]), `somebody who is held by nobody falls down and gets up (${v.f[1].state})`);
+  const stuck = [...hunt(120)]; ok(!stuck.length, `nobody gets stuck in 120 random fights: ${stuck.map(([k, x]) => `${k}, seed ${x.seed}`).join('; ')}`);
 }
 { // throw, tech, throw beats parry
   const w = arena(D(), D(), 0.8); let slam = false, tech = false;

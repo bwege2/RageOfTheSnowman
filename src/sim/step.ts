@@ -463,7 +463,9 @@ function tickFighter(w: World, f: Fighter) {
     case 'parryhit': if (f.t >= f.dur) { if (held(f, IN.PA) && f.frost > 0 && f.burnout === 0) { setState(f, 'parry'); f.t = PARRY.perfect + 1; } else { f.state = 'idle'; neutral(w, f, BUFFER_WAKE); } } break;
     case 'parryend': case 'special': if (f.t >= f.dur) { f.state = 'idle'; neutral(w, f, BUFFER); } break;
     case 'throwing': tickThrow(w, f); break;
-    case 'win': case 'ko': case 'intro': case 'thrown': case 'cine': break;
+    // nobody holds this one any more, whatever the reason: fall down
+    case 'thrown': if (o.state !== 'throwing') { f.state = 'airhit'; f.t = 0; f.slot = null; f.kd = 'soft'; f.y = Math.max(f.y, 0.02); f.vx = 0; f.vy = 0; f.g = 0.0098; f.juggle = 50; f.effect = ''; } break;
+    case 'win': case 'ko': case 'intro': case 'cine': break;
   }
   if (f.wake > 0) f.wake--;
 }
@@ -513,7 +515,8 @@ export function hurtBoxes(w: World, f: Fighter): Box[] {
   const d = defOf(w, f), { sx, sy } = SCALE(d);
   const add = (b: Box, scaled = true) => { tmp.push(scaled ? [b[0] * sx, b[1] * sy, b[2] * sx, b[3] * sy] : b); };
   switch (f.state) {
-    case 'down': case 'getup': case 'cine': case 'thrown': case 'ko': case 'win': case 'intro': return tmp;
+    // throwing: a shot that is still in the air must not tear the two apart
+    case 'down': case 'getup': case 'cine': case 'thrown': case 'throwing': case 'ko': case 'win': case 'intro': return tmp;
     case 'airhit': add([-0.5, 0.05, 0.5, 1.35]); return tmp;
     case 'air': case 'prejump': if (f.y > 0) { add([-0.33, 0.28, 0.33, 1.6]); return tmp; } break;
   }
