@@ -9,8 +9,22 @@ const FREEZE = (o) => {
     if (big && globalThis.__frozen === null) { since = 0; m.paused = true; r.acc = 0; globalThis.__frozen = { frame: w.frame, combo: e.combo, hp: Math.round(e.hp), slot: me.slot ?? '' }; }
   };
 };
-export default async ({ page, shot, log }) => {
+export default async ({ page, shot, log, arg }) => {
   const go = async (q) => { await page.goto(`http://127.0.0.1:5199/?${q}`, { waitUntil: 'load', timeout: 120000 }); };
+  // --arg green: only the sun, 18 ticks after he has painted himself green
+  if (arg === 'green') {
+    for (let k = 0; k < 4; k++) {
+      await go(`go=arena&at=11&foe=sun&auto=0.7&speed=1&lang=en&wear=${['armR:chainsaw,armL:pan,hat:tophat', 'armR:bat,armL:glove,hat:cone,base:wheels', 'armR:tree,armL:fish,hat:viking', 'armR:sword,armL:bat,hat:propeller,base:chair'][k]}`);
+      if (!await page.waitForFunction(() => globalThis.app?.mode?.w?.phase === 'fight', null, { timeout: 120000 }).then(() => true, () => false)) { log(k, 'no fight'); continue; }
+      await page.evaluate(() => {
+        const m = globalThis.app.mode, r = m.run, w = m.w, old = r.onTick, e0 = m.scene.event.bind(m.scene); let left = -1; globalThis.__frozen = null; w.f[1].phase = 1;
+        m.scene.event = (e, x) => { if (e.e === 'trait' && e.id === 'greenwash') left = 18; e0(e, x); };
+        r.onTick = (x) => { old?.(x); w.f[0].hp = Math.max(w.f[0].hp, w.defs[0].maxHp * 0.62); if (w.f[1].g1 === 0) { w.f[1].g2 = 0; w.f[1].hp = w.defs[1].maxHp * 0.58; } if (left >= 0 && left-- === 0) { m.paused = true; r.acc = 0; globalThis.__frozen = { frame: x.frame }; } };
+      });
+      const f = await page.waitForFunction(() => globalThis.__frozen, null, { timeout: 90000 }).then((h) => h.jsonValue(), () => null); await page.waitForTimeout(150); await shot(`p_green_${k}`); log('green', k, JSON.stringify(f));
+    }
+    return;
+  }
   const L = [[0, 'armR:bat,armL:pan,hat:tophat'], [4, 'armR:tree,armL:glove,hat:cone,base:wheels'], [6, 'armR:chainsaw,armL:fish,hat:viking,head:laser,base:spring'], [9, 'armR:fish,armL:bat,hat:propeller,base:chair'], [12, 'armR:chainsaw,armL:cane,hat:crown,back:fireworks,base:tracks']];
   for (const [at, wear] of L) {
     await go(`go=arena&at=${at}&auto=1&speed=1&lang=en&wear=${wear}`);
