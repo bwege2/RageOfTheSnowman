@@ -14,8 +14,9 @@ const want = (name, e) => {
   for (const f of e.files) if (existsSync(join(OUT, f))) jobs.push([e, f]); else bad.push(`${name}: file ${f} is missing`);
 };
 for (const n of SFX) want(n, man.sfx[n]);
-for (const s of VOICE_SETS) for (const l of VOICE_LINES) want(`voice ${s}/${l}`, man.voices[s]?.[l]);
-for (const l of Object.keys(ANNOUNCER)) want(`announcer ${l}`, man.announcer[l]);
+const speech = Object.keys(man.voices).length + Object.keys(man.announcer).length > 0; // without speech (see encode.js) nothing is missing
+if (speech) for (const s of VOICE_SETS) for (const l of VOICE_LINES) want(`voice ${s}/${l}`, man.voices[s]?.[l]);
+if (speech) for (const l of Object.keys(ANNOUNCER)) want(`announcer ${l}`, man.announcer[l]);
 for (const n of Object.keys(man.sfx)) if (!SFX.includes(n)) bad.push(`${n}: in the manifest, but the game does not know it`);
 const used = new Set(jobs.map(([, f]) => f));
 let bytes = statSync(join(OUT, 'sfx.json')).size;

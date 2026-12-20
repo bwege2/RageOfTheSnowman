@@ -10,11 +10,14 @@ const WORK = join(ROOT, '.work/sfx'), OUT = join(ROOT, 'public/audio');
 const all = process.argv.includes('--all');
 const ORDER = ['hits', 'air_snow', 'system', 'announcer', 'voices', 'parts', 'move', 'crowd', 'comedy', 'ui'];
 
+/** The synthetic voices and the announcer sounded bad and are left out of the game (20 Dec); SPEECH=1 brings them back. */
+const SPEECH = !!process.env.SPEECH;
 const manifest = { sfx: {}, voices: {}, announcer: {} };
 const mans = readdirSync(join(WORK, 'man')).filter((f) => f.endsWith('.json'));
 mans.sort((a, b) => ORDER.indexOf(a.replace('.json', '')) - ORDER.indexOf(b.replace('.json', '')));
 for (const f of mans) {
   const m = JSON.parse(readFileSync(join(WORK, 'man', f), 'utf8'));
+  if (m.kind !== 'sfx' && !SPEECH) continue;
   for (const [name, e] of Object.entries(m.entries)) {
     if (m.kind === 'sfx') manifest.sfx[name] = e;
     else if (m.kind === 'ann') manifest.announcer[name] = e;

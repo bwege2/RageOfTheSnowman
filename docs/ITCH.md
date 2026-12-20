@@ -97,7 +97,7 @@ etwas noch Schlimmeres und versuchst es noch mal.
 ## AI disclosure
 
 > The game was made for the WinterGenJam. Idea and direction come from a human. Claude Opus 5.5 wrote the code, the
-> fighting system and the jokes and made stages, bosses, voices and most sounds. Claude Fable 5.2 made the fighters,
+> fighting system and the jokes and made stages, bosses and most sounds. Claude Fable 5.2 made the fighters,
 > weapons, animations, effects, interface and impact sounds. The music was generated with Suno (prompts by Claude, chosen
 > by the human). Everything else was made as code: no image or sound generator
 > was used and nothing was downloaded. (Details: `docs/ASSET_AUTHORS.md`)

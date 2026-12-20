@@ -1,5 +1,7 @@
 # Sounds, voices, announcer
 
+Voices and announcer are left out of the game since 20 Dec, because they sounded bad. `SPEECH=1 node encode.js` brings them back.
+
 Everything here is synthesised offline by plain Node scripts: no samples, nothing from the internet. Needs Node 22.18+,
 `ffmpeg`, `flite` and `espeak-ng`. Every sound has its own random seed (its name), so a rebuild gives the same masters.
 Music is not made here, `music.mjs` imports finished tracks.

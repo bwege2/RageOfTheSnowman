@@ -104,6 +104,8 @@ export class AudioEngine {
     const r = s.pitch ?? 0.05;
     this.play(this.variant(s.files, set + line), this.bVoice, (s.gain ?? 1) * (o.gain ?? 1), (o.pitch ?? 1) * (1 + (Math.random() * 2 - 1) * r), o);
   }
+  /** false while the game has neither voices nor an announcer */
+  get speaks(): boolean { const m = this.man; return !!m && Object.keys(m.voices).length + Object.keys(m.announcer).length > 0; }
   private annUntil = 0;
   announce(line: AnnouncerLine, delay = 0): void {
     const s = this.man?.announcer[line]; if (!s?.files.length || !this.ac) return;
