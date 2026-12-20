@@ -35,6 +35,8 @@ export const DEFAULT_SFX: Record<Strength, SfxName> = { 1: 'hit_light', 2: 'hit_
 export const GUARD: Record<Strength, number> = { 1: 60, 2: 220, 3: 420, 4: 500 };
 
 export const PUSH_FRAMES = 14;
+/** push box width relative to the hurt box: round bodies should touch, not sink into each other */
+export const BODY = 1.2;
 
 /** damage of the n-th hit of a combo in percent */
 export const SCALING = [100, 100, 80, 70, 60, 50, 42, 34, 27, 21, 16, 12, 10];

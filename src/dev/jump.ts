@@ -16,10 +16,17 @@ import { trainingRoom } from '../ui/training.ts';
 import { startTutorial } from '../ui/tutorial.ts';
 import { creditsScreen } from '../ui/screens/credits.ts';
 import { wait } from '../ui/dom.ts';
+import { auto } from '../ui/players.ts';
+import { FightMode } from '../ui/fightMode.ts';
 
 export async function jump(go: string, q: URLSearchParams): Promise<void> {
   if (q.has('lang')) save.settings.lang = q.get('lang') as 'en' | 'de'; if (q.has('coal')) save.coal = Number(q.get('coal')); if (q.has('free')) save.firstFree = true; if (q.has('beaten')) save.beaten = q.get('beaten')!.split(',');
   for (const kv of (q.get('wear') ?? '').split(',').filter(Boolean)) { const [k, v] = kv.split(':'); (save.loadout as unknown as Record<string, string>)[k] = v; }
+  // soak test: ?go=arena&auto=0.9&speed=6 plays and clicks through everything by itself
+  if (q.has('auto')) {
+    auto.level = Number(q.get('auto')); auto.speed = Number(q.get('speed') ?? 1); let n = 0; const log: string[] = []; (globalThis as unknown as { __log: string[] }).__log = log;
+    setInterval(() => { if (app.busy) return; const m = app.mode; if (m instanceof FightMode) { if (m.run.speed !== auto.speed) m.run.speed = auto.speed; if (app.top === m.screen && m.w.phase === 'fight') return; } if (++n % 3 === 0) { log.push(`${app.top?.el.className} ${document.querySelector('.is-focus')?.textContent?.slice(0, 40) ?? ''}`); app.nav('ok'); } }, 250);
+  }
   const sub = async (f: () => void) => { await app.go(() => menuScreen()); await wait(100); f(); };
   switch (go) {
     case 'title': await app.go(() => titleScreen()); break; case 'menu': await app.go(() => menuScreen()); break; case 'shop': await app.go(() => shopScreen()); break;

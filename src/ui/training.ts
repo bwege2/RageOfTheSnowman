@@ -78,7 +78,7 @@ export async function trainingRoom(load: Loadout = save.loadout): Promise<void> 
     const meter = new FrameMeter(), boxes = new BoxView(), hist = new History(), dummy = new Dummy(), combo = div('tr-info'); let best = 0, quiet = 0, saved: World | null = null; const human = new Human(); let lastIn = 0;
     const m = await FightMode.create({
       defs, info: [{ name: t(tr('YOU', 'DU')) }, { name: 'Paul', title: t(tr('Paid in experience', 'Wird in Erfahrung bezahlt')) }], stage: 'training', music: 'training', intro: 'none', time: false, opts: { training: true, time: 0 }, voices: ['snowman', 'tiny'],
-      sources: () => [{ next: () => (lastIn = human.next()) }, dummy],
+      sources: () => [{ next: (w: World) => (lastIn = human.next(w)) }, dummy],
       onTick: (w) => {
         if (tset.meter) meter.tick(w); hist.tick(lastIn, w.f[0].facing);
         const [a, b] = w.f; if (b.combo > 0) { best = Math.max(best, b.comboDmg); combo.textContent = `${b.combo} ${t(tr('hits', 'Treffer'))} · ${Math.round(b.comboDmg)} · ${t(tr('best', 'Rekord'))} ${Math.round(best)}`; quiet = 0; } else quiet++;

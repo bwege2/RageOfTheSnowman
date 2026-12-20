@@ -2,6 +2,8 @@
 import type { Source } from '../game/fight.ts';
 import { input, type Device } from '../game/input.ts';
 import { save } from '../game/save.ts';
+import { Cpu, STYLES } from '../game/ai.ts';
+import type { World } from '../sim/types.ts';
 
 /** single player: first keyboard set and every gamepad; two players: one set and one pad each */
 export function devices(player: 0 | 1, two: boolean): Device[] {
@@ -11,9 +13,11 @@ export function devices(player: 0 | 1, two: boolean): Device[] {
   const p = pads.length >= 2 ? pads[player] : player === 1 ? pads[0] : undefined;
   return p ? [keys, { kind: 'pad', index: p.index, map: s.pad }] : [keys];
 }
+/** development: a computer player takes the place of the human (?auto=0.8) */
+export const auto = { level: 0, speed: 1 };
 export class Human implements Source {
-  private dev: Device[] = []; private n = 0; private player: 0 | 1; private two: boolean;
+  private cpu: Cpu | null = null; private dev: Device[] = []; private n = 0; private player: 0 | 1; private two: boolean;
   constructor(player: 0 | 1 = 0, two = false) { this.player = player; this.two = two; }
-  next(): number { if (this.n++ % 60 === 0) this.dev = devices(this.player, this.two); return input.read(this.dev); }
+  next(w?: World): number { if (import.meta.env.DEV && auto.level && w) return (this.cpu ??= new Cpu(this.player, auto.level, STYLES.balanced, w.frame + 3)).next(w); if (this.n++ % 60 === 0) this.dev = devices(this.player, this.two); return input.read(this.dev); }
 }
 export const dummy: Source = { next: () => 0 };

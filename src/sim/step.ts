@@ -1,5 +1,5 @@
 // The fight, one tick at a time. Deterministic: same state + same inputs = same result on every machine.
-import {
+import { BODY,
   AIR_HIT, BUFFER, BUFFER_CANCEL, BUFFER_WAKE, COUNTER, DEFAULT_FX, DEFAULT_SFX, DOUBLE_TAP, DOWN, FROST, FROST_MAX, GUARD, JUG,
   LAND, LIGHT_STARTER, MASS, MAX_SEP, PARRY, PARRY_SCALE, PREJUMP, PUNISH, PUSH, PUSH_FRAMES, RAGE, RAGE_AT, RAGE_MAX, RUSH, RUSH_SCALE,
   SCALING, SNOW, STOP, THROW,
@@ -294,7 +294,7 @@ function moveFrame(w: World, f: Fighter, mv: Move) {
   const d = defOf(w, f), m = f.mt;
   if (mv.motion) for (const [a, b, dist] of mv.motion) if (m >= a && m <= b) {
     // do not slide through the opponent while hitting
-    const o = other(w, f), gap = Math.abs(o.x - f.x) - d.half - defOf(w, o).half;
+    const o = other(w, f), gap = Math.abs(o.x - f.x) - bodies(d, defOf(w, o));
     let dx = dist / (b - a + 1);
     if (dx > 0 && !mv.script?.includes('pass') && grounded(o) && (o.x - f.x) * f.facing > 0) dx = Math.min(dx, Math.max(gap, 0) + 0.02);
     moveX(w, f, dx * f.facing);
@@ -415,7 +415,7 @@ function tickFighter(w: World, f: Fighter) {
         if (f.age[I.RG] <= BUFFER_CANCEL && startRage(w, f)) break;
       }
       if (f.t > f.dur) { f.state = 'idle'; neutral(w, f, BUFFER); break; }
-      const gap = Math.abs(o.x - f.x) - d.half - defOf(w, o).half;
+      const gap = Math.abs(o.x - f.x) - bodies(d, defOf(w, o));
       const v = RUSH.speed * (f.t < 13 ? 1 : (f.dur - f.t) / (f.dur - 12));
       moveX(w, f, Math.min(v, Math.max(gap, 0) + 0.01) * f.facing);
       break;
@@ -501,6 +501,8 @@ function endCombo(w: World, f: Fighter) {
 
 // ------------------------------------------------------------------------------------------------ boxes
 
+/** smallest distance between two fighters on the ground: round bodies touch before the hurt boxes do */
+const bodies = (a: FighterDef, b: FighterDef) => (a.half + b.half) * BODY;
 const SCALE = (d: FighterDef) => ({ sx: d.half / 0.34, sy: d.tall / 1.72 });
 const tmp: Box[] = [];
 /** hurt boxes relative to the feet (y offset included), facing applied later */
@@ -801,7 +803,7 @@ function tickThrow(w: World, a: Fighter) {
     return;
   }
   const slam = 38;
-  const near = defOf(w, a).half + defOf(w, d).half;
+  const near = bodies(defOf(w, a), defOf(w, d));
   const k = clamp(a.t / slam, 0, 1);
   // forward: stays in front, back: goes over the head to the other side
   const off = a.g3 === 1 ? near + 0.1 + 0.35 * k : near * (1 - 2 * k);
@@ -941,7 +943,7 @@ function separate(w: World) {
   const da = w.defs[0], db = w.defs[1];
   const hi = Math.max(da.tall, db.tall) * 0.62;
   if (Math.abs(a.y - b.y) > hi) return;
-  const min = da.half + db.half, dx = b.x - a.x;
+  const min = bodies(da, db), dx = b.x - a.x;
   if (Math.abs(dx) >= min) return;
   let dir = dx > 0 ? 1 : dx < 0 ? -1 : a.facing;
   // in the corner the one at the wall stays at the wall
