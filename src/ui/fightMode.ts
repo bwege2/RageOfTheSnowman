@@ -53,7 +53,7 @@ export class FightMode implements Mode {
     m.run = new FightRunner(m.w, s, o.sources(m.w)); m.run.onEvent = (e, w) => m.event(e, w); m.run.onTick = (w) => { input.endTick(); m.aim(w); m.missed(w); o.onTick?.(w, m); };
     m.hud = new Hud(s, o.defs, o.info, { rounds: o.rounds, boss: o.boss, time: o.time, tag: o.tag }); m.el.append(m.hud.el);
     o.prepare?.(m);
-    await m.portraits();
+    await Promise.all([m.portraits(), s.director.warm(m.w)]);
     // whoever wears the pylon gets the song about the pylon. Bosses have no sense of humour
     const cone = !o.boss && audio.owns('pylon') && (o.humans ?? [0]).some((i) => o.defs[i].loadout.hat === 'cone');
     app.setMode(m); void audio.music(cone ? 'pylon' : o.music);

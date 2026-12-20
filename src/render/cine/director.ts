@@ -180,10 +180,18 @@ export class Director {
     const loose = new THREE.Group(); k.stage.add(loose);
     for (const o of Object.values(k.data).flat()) if (o instanceof THREE.Object3D && !o.parent) loose.add(o);
     const seen: THREE.Object3D[] = []; k.stage.traverse((o) => { if (!o.visible) { o.visible = true; seen.push(o); } });
-    this.sc.warmProps(k.stage); for (const o of seen) o.visible = false; for (const o of [...loose.children]) loose.remove(o); loose.removeFromParent();
+    this.warming = this.sc.warmProps(k.stage); for (const o of seen) o.visible = false; for (const o of [...loose.children]) loose.remove(o); loose.removeFromParent();
     this.ready = { id, by, k };
   }
   private drop(): void { this.ready?.k.finish(); this.ready = null; }
+  private warming: Promise<unknown> = Promise.resolve(); private kept: CineKit[] = [];
+  /** behind the curtain: translates the shaders of both finishing films, otherwise the picture stops for a moment when the
+   *  first one is announced. These props are never shown, they only keep the shaders alive until the fight is left */
+  async warm(w: World): Promise<void> {
+    const all: Promise<unknown>[] = [];
+    for (const by of [0, 1] as const) { const id = w.defs[by].moves.rage3?.hits[0]?.cine; if (!id) continue; this.prepare(w, by, id); all.push(this.warming); if (this.ready) this.kept.push(this.ready.k); this.ready = null; }
+    await Promise.race([Promise.all(all), new Promise((ok) => setTimeout(ok, 4000))]);
+  }
 
   /** call every frame before the scene is updated; alpha = part of a tick for smooth slow motion */
   update(w: World, dt: number, time: number): void {
@@ -210,7 +218,7 @@ export class Director {
     v.override = { x: k.wx(num(a.x, b.x, home, u)), y: num(a.y, b.y, 0, u), z: num(a.z, b.z, 0, u), scale: num(a.scale, b.scale, 1, u), visible: a.visible ?? true, face: a.face, facing: (side * (a.look ?? 1) * k.dir) as 1 | -1, pose, active: a.active, trail: a.trail };
   }
   /** gives everything back when the fight is left */
-  dispose(): void { this.end(); this.drop(); }
+  dispose(): void { this.end(); this.drop(); for (const k of this.kept) k.finish(); this.kept = []; }
   end(): void {
     if (!this.k) return;
     this.k.finish(); this.k.attacker.override = null; this.k.victim.override = null;

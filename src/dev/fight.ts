@@ -31,11 +31,12 @@ await scene.load([a.d, b.d], { stage: (params.get('stage') ?? 'training') as Sta
 const w = createWorld([a.d, b.d], { intro: 0 }, seed, [{ hp: a.hp, rage: num('rage', 0) }, { hp: b.hp, rage: num('rageb', 0) }]);
 if (params.has('dist')) { w.f[0].x = -num('dist', 2) / 2; w.f[1].x = num('dist', 2) / 2; }
 const src = (k: string, i: 0 | 1): Source => (params.has(k) ? new Script(params.get(k)!) : new Cpu(i, num('level', 0.7), STYLES[params.get('style') ?? 'balanced'], seed + i));
+await scene.director.warm(w);
 const run = new FightRunner(w, scene, [src('sa', 0), src('sb', 1)]);
 const size = () => { pipeline.resize(innerWidth, innerHeight); scene.camera.resize(innerWidth / innerHeight); }; addEventListener('resize', size); size();
 const stopAt = num('frame', -1); run.speed = num('slow', 1);
 const g = globalThis as unknown as Record<string, unknown>;
-g.__world = w; g.__run = run;
+g.__world = w; g.__run = run; g.__gl = pipeline.renderer; g.__scene = scene.scene; g.__fs = scene;
 const film = (params.get('film') ?? '').split(',').filter(Boolean).flatMap((x) => { const m = /^(\d+)-(\d+)\/(\d+)$/.exec(x); return m ? Array.from({ length: Math.floor((+m[2] - +m[1]) / +m[3]) + 1 }, (_, i) => +m[1] + i * +m[3]) : [Number(x)]; });
 if (film.length) {
   const cols = num('cols', 4), cw = num('cell', 480), ch = Math.round((cw * 9) / 16), sheet = document.createElement('canvas'); sheet.width = cols * cw; sheet.height = Math.ceil(film.length / cols) * ch;

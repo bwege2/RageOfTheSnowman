@@ -153,7 +153,7 @@ export class FightScene {
   private impactFrames(n: number, color = 0x08101f) { this.impactT = n; this.pipeline.fx.impactColor.setHex(color); }
   darken(v: number) { this.darkWant = v; }
   /** shaders and textures of props that join later */
-  warmProps(o: THREE.Object3D) { this.pipeline.warm(o, this.camera.cam, this.scene); }
+  warmProps(o: THREE.Object3D): Promise<unknown> { return this.pipeline.warm(o, this.camera.cam, this.scene); }
   /** a line for the finishing films */
   say(i: 0 | 1, line: Parameters<typeof audio.voice>[1]) { this.voice(i, line, this.views[i].headPos.x, true); }
   flash(v: number) { this.flashT = Math.max(this.flashT, v); }

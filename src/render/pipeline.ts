@@ -199,9 +199,10 @@ export class Pipeline {
   }
 
   /** the same for a few objects that join the scene later; does not wait */
-  warm(o: THREE.Object3D, camera: THREE.Camera, scene: THREE.Scene): void {
-    const r = this.renderer; r.setRenderTarget(this.sceneRT); void r.compileAsync(o, camera, scene).catch(() => {}); r.setRenderTarget(null);
+  warm(o: THREE.Object3D, camera: THREE.Camera, scene: THREE.Scene): Promise<unknown> {
+    const r = this.renderer; r.setRenderTarget(this.sceneRT); const done = r.compileAsync(o, camera, scene).catch(() => {}); r.setRenderTarget(null);
     o.traverse((c) => { const m = (c as THREE.Mesh).material; for (const x of Array.isArray(m) ? m : m ? [m] : []) { const t = (x as THREE.MeshBasicMaterial).map; if (t) r.initTexture(t); } });
+    return done;
   }
 
   render(scene: THREE.Scene, camera: THREE.Camera, time: number) {
