@@ -1,0 +1,60 @@
+# Rage of the Snowman
+
+> You are an angry snowman. Bolt on a chainsaw. Fight your way to the sun.
+
+A comic 3D fighting game with roguelite elements, made for the [WinterGenJam 2026](https://itch.io/jam/wintergenjam2026).
+Theme: **snowball**. Your body is three snowballs, and that snow is your life: every hit knocks some of it off, it lies on
+the floor, and whoever dashes through it first gets it. Everything else is bolted on.
+
+![The title picture](docs/page/cover.png)
+
+Runs in the browser (WebGL 2) with keyboard or gamepad. English and German. Controls and the page text:
+[docs/ITCH.md](docs/ITCH.md).
+
+## Start it
+
+```sh
+npm install
+npm run dev      # http://127.0.0.1:5199
+npm run check    # types
+npm test         # rules of the fight, a few seconds, no browser needed
+npm run build    # finished game in dist/
+tools/pack.sh    # the same as a ZIP for itch.io in release/
+```
+
+While developing, addresses lead straight to a place in the game: `/?go=arena`, `/?go=shop`, `/?go=training`,
+`/?go=cpu&foe=sun`, with `&lang=de` and `&diff=0..2`. `/dev/anim.html`, `/dev/bosses.html` and `/dev/vfx.html` show
+animations, bosses and effects one by one.
+
+## How it is built
+
+| Folder | What lives there |
+|---|---|
+| `src/sim` | The fight itself: 60 steps per second, whole numbers for time, no drawing, no real randomness. The same input gives the same fight on every computer, so rollback, replays and balancing without a browser are possible |
+| `src/sim/moves` | Every move with startup, active frames, recovery, hit boxes, cancels |
+| `src/game` | Parts, presents, opponents, the computer player, the combo school, saving |
+| `src/net` | Online duels: PeerJS introduces two browsers, then rollback over a direct connection |
+| `src/render` | Camera, poses, light, the finishing films |
+| `src/assets` | Models, animations, stages and effects, all of them written as code |
+| `src/audio` | Music, voices and sounds |
+| `src/ui` | Menus, shop, arena, training, tutorial |
+| `tools` | Tests, balancing runs, screenshots, measuring, the generators of all sounds |
+
+Good places to start reading: [docs/DESIGN.md](docs/DESIGN.md) (ideas and rules of the fight),
+[docs/MOVES.md](docs/MOVES.md) (frame data, written by `tools/movelist.ts`) and
+[docs/ASSETS.md](docs/ASSETS.md) (how things without a single downloaded file are made).
+
+## Checked by machine
+
+- `tools/test.ts` plays every opponent with random input, compares two runs of the same fight and loads saved states
+- `tools/nettest.ts` plays through a bad connection and compares both sides
+- `tools/online-mixed.mjs` lets Firefox and Chromium fight each other over the real connection
+- `tools/runs.ts`, `tools/usage.ts` and `tools/duel.ts` let the computer play for the balance
+- `tools/stutter.mjs` and `tools/filmperf.mjs` list every moment in which the picture stops
+
+## Who made what
+
+Idea, direction and test playing: a human. Code, jokes and assets: Claude Opus 5.5 and Claude Fable 5.2. Music: Suno. The
+exact split is in [docs/ASSET_AUTHORS.md](docs/ASSET_AUTHORS.md). The conversations in which the game was made are
+recorded with pylon. Pictures, mail addresses and everything that the human's own browser showed are taken out first
+(`tools/clean_sessions.py`).
