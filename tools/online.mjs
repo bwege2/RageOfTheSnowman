@@ -1,16 +1,19 @@
 #!/usr/bin/env node
-// Two tabs of one browser play an online duel against each other (BroadcastChannel instead of WebRTC, no network).
-//   node tools/online.mjs [lag in ms]      screenshots go to .work/net_*.png
+// Two tabs of one browser play an online duel against each other, without the internet.
+//   node tools/online.mjs [lag in ms]      messages through a BroadcastChannel, screenshots go to .work/net_*.png
+//   node tools/online.mjs rtc              the real thing: PeerJS and WebRTC, with the broker of tools/broker.mjs
 import { chromium } from 'playwright-core';
+import { spawn } from 'node:child_process';
 import { mkdirSync, rmdirSync } from 'node:fs';
-const lag = Number(process.argv[2] ?? 80), base = 'http://127.0.0.1:5199'; let lock = '';
+const rtc = process.argv[2] === 'rtc', lag = rtc ? 0 : Number(process.argv[2] ?? 80), base = process.env.BASE ?? 'http://127.0.0.1:5199'; let lock = '';
 while (!lock) { for (const l of ['.work/shot.lock0', '.work/shot.lock1']) { try { mkdirSync(l); lock = l; break; } catch { /* taken */ } } if (!lock) await new Promise((r) => setTimeout(r, 300)); }
-process.on('exit', () => { try { rmdirSync(lock); } catch { /* gone */ } });
-const browser = await chromium.launch({ executablePath: '/usr/bin/chromium-browser', headless: true, args: ['--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu', '--mute-audio', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows'] });
+const broker = rtc ? spawn('node', ['tools/broker.mjs', '9000'], { stdio: ['ignore', 'inherit', 'inherit'] }) : null;
+process.on('exit', () => { broker?.kill(); try { rmdirSync(lock); } catch { /* gone */ } });
+const browser = await chromium.launch({ executablePath: '/usr/bin/chromium-browser', headless: true, args: ['--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu', '--mute-audio', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', '--disable-features=WebRtcHideLocalIpsWithMdns'] });
 const ctx = await browser.newContext({ viewport: { width: 800, height: 450 } }), log = []; let bad = 0;
 const check = (n, ok, x = '') => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${n} ${x}`); };
 try {
-  const [A, B] = await Promise.all([0, 1].map(async (i) => { const p = await ctx.newPage(); p.on('pageerror', (e) => log.push(`${'AB'[i]} ${e.message}`)); p.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') log.push(`${'AB'[i]} ${m.text()}`); }); await p.goto(`${base}/?go=online&net=tabs&lag=${lag}&lang=${i ? 'de' : 'en'}&wait=0`); await p.waitForFunction(() => window.__ready === true, null, { timeout: 40000 }); return p; }));
+  const [A, B] = await Promise.all([0, 1].map(async (i) => { const p = await ctx.newPage(); p.on('pageerror', (e) => log.push(`${'AB'[i]} ${e.message}`)); p.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') log.push(`${'AB'[i]} ${m.text()}`); }); await p.goto(`${base}/?go=online&${rtc ? 'broker=9000' : `net=tabs&lag=${lag}`}&lang=${i ? 'de' : 'en'}&wait=0`); await p.waitForFunction(() => window.__ready === true, null, { timeout: 40000 }); return p; }));
   await A.locator('.entry').first().click(); await A.waitForFunction(() => /^[A-Z]{4}$/.test(document.querySelector('.code')?.textContent ?? '')); const code = await A.locator('.code').textContent(); check('room opened', !!code, code);
   await B.locator('.entry').nth(1).click(); await B.waitForSelector('.codeb'); await B.keyboard.type(code, { delay: 40 });
   await Promise.all([A, B].map((p) => p.waitForSelector('.lobby', { timeout: 15000 }))); check('both in the lobby', true);

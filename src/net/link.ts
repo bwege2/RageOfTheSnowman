@@ -14,12 +14,14 @@ export const CODE_LETTERS = LETTERS;
 async function peer(id?: string): Promise<Peer> {
   const { Peer } = await import('peerjs');
   return new Promise((ok, no) => {
-    let p: Peer; try { p = id ? new Peer(id, { debug: 0 }) : new Peer({ debug: 0 }); } catch { no(new LinkError('blocked')); return; }
+    const o = testBroker(); let p: Peer; try { p = id ? new Peer(id, o) : new Peer(o); } catch { no(new LinkError('blocked')); return; }
     const t = setTimeout(() => { p.destroy(); no(new LinkError('broker')); }, 12000);
     p.once('open', () => { clearTimeout(t); ok(p); });
     p.once('error', (e) => { clearTimeout(t); p.destroy(); no(new LinkError((e as { type?: string }).type === 'unavailable-id' ? 'busy' : (e as { type?: string }).type === 'browser-incompatible' ? 'blocked' : 'broker')); });
   });
 }
+/** ?broker=9000: a broker on this computer (tools/broker.mjs) and no servers on the internet, for tests */
+const testBroker = (): object => (import.meta.env?.DEV && param('broker') ? { debug: 1, host: '127.0.0.1', port: Number(param('broker')), path: '/', secure: false, config: { iceServers: [] } } : { debug: 0 });
 function wrap(p: Peer, c: DataConnection, host: boolean): Link {
   const l: Link = { host, send: (m) => { if (c.open) c.send(m); }, on: () => {}, closed: () => {}, close: () => { dead = true; c.close(); p.destroy(); } }; let dead = false;
   const bye = () => { if (dead) return; dead = true; l.closed(); p.destroy(); };
