@@ -28,7 +28,7 @@ await loadCore();
 const pipeline = new Pipeline(canvas, 'high'), scene = new FightScene(pipeline);
 const a = def(params.get('a'), 'A'), b = def(params.get('b'), 'B'), seed = num('seed', 1);
 await scene.load([a.d, b.d], { stage: (params.get('stage') ?? 'training') as StageId });
-const w = createWorld([a.d, b.d], { intro: 0 }, seed, [{ hp: a.hp, rage: num('rage', 0) }, { hp: b.hp }]);
+const w = createWorld([a.d, b.d], { intro: 0 }, seed, [{ hp: a.hp, rage: num('rage', 0) }, { hp: b.hp, rage: num('rageb', 0) }]);
 if (params.has('dist')) { w.f[0].x = -num('dist', 2) / 2; w.f[1].x = num('dist', 2) / 2; }
 const src = (k: string, i: 0 | 1): Source => (params.has(k) ? new Script(params.get(k)!) : new Cpu(i, num('level', 0.7), STYLES[params.get('style') ?? 'balanced'], seed + i));
 const run = new FightRunner(w, scene, [src('sa', 0), src('sb', 1)]);

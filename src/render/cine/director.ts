@@ -5,11 +5,15 @@ import * as THREE from 'three';
 import type { Face } from '../../assets/contracts.ts';
 import { audio } from '../../audio/engine.ts';
 import type { Cine, World } from '../../sim/types.ts';
+import type { VoiceLine } from '../../audio/names.ts';
+import { makeCtx } from '../../assets/mat.ts';
 import { CINES } from '../../sim/cines.ts';
+import { freeTree, type FighterView } from '../fighterView.ts';
 import { BASES, CHANNELS, type PartialPose, type Pose } from '../pose.ts';
 import type { FightScene } from '../fightScene.ts';
 
 export type CineEase = 'io' | 'in' | 'out' | 'lin' | 'cut' | 'back';
+// Keys inherit: what a key does not say stays as it was in the key before. Poses too, unless `base` starts a new one.
 /** camera: looks at x,y,z from dist metres; yaw 0 = from the side like in the fight, + = turns towards the victim's side */
 export interface CamKey { f: number; x?: number; y?: number; z?: number; dist?: number; yaw?: number; pitch?: number; roll?: number; fov?: number; e?: CineEase }
 export interface ActorKey {
@@ -17,8 +21,10 @@ export interface ActorKey {
   x?: number; y?: number; z?: number; scale?: number; visible?: boolean; face?: Face;
   /** 1 = looks at the opponent (default), -1 = away */
   look?: 1 | -1;
-  /** complete pose on top of `base` (default stand); see src/render/pose.ts */
+  /** changes of the pose, see src/render/pose.ts. With `base` it starts again from that stance */
   p?: PartialPose; base?: keyof typeof BASES;
+  /** from this key to the next one: the weapons run (0..1), the hands draw a trail */
+  active?: number; trail?: 'L' | 'R' | 'LR';
 }
 export interface CineScript {
   id: string;
@@ -33,14 +39,17 @@ export class CineKit {
   t = 0; private prev = -1;
   /** group for props, positioned between the fighters and mirrored; removed at the end */
   readonly stage = new THREE.Group();
-  readonly scene: FightScene; readonly w: World; readonly cine: Cine; readonly dir: 1 | -1; readonly cx: number;
+  readonly scene: FightScene; readonly w: World; readonly cine: Cine; readonly dir: 1 | -1; cx = 0;
   /** free storage for scripts */
   readonly data: Record<string, unknown> = {};
   dt = 0; time = 0;
+  /** for the materials of props */
+  readonly ctx = makeCtx(0xffffff);
+  private undos: (() => void)[] = []; private ghosts: THREE.Object3D[] = [];
   constructor(scene: FightScene, w: World, c: Cine) {
-    this.scene = scene; this.w = w; this.cine = c; const a = w.f[c.by], d = w.f[(1 - c.by) as 0 | 1];
-    this.dir = a.facing; this.cx = (a.x + d.x) / 2; this.stage.position.x = this.cx; this.stage.scale.x = this.dir;
+    this.scene = scene; this.w = w; this.cine = c; this.dir = w.f[c.by].facing; this.stage.scale.x = this.dir; this.place(w);
   }
+  place(w: World): void { this.cx = (w.f[0].x + w.f[1].x) / 2; this.stage.position.x = this.cx; }
   get attacker() { return this.scene.views[this.cine.by]; }
   get victim() { return this.scene.views[(1 - this.cine.by) as 0 | 1]; }
   next(t: number, dt: number, time: number) { this.prev = this.t; this.t = t; this.dt = dt; this.time = time; }
@@ -52,12 +61,54 @@ export class CineKit {
   /** script x -> world x */
   wx(x: number): number { return this.cx + x * this.dir; }
   vfx(kind: Parameters<FightScene['vfx']['spawn']>[0], x: number, y: number, o: { z?: number; scale?: number; dir?: number; angle?: number } = {}): void { this.scene.vfx.spawn(kind, { x: this.wx(x), y, z: o.z ?? 0.4, dir: (o.dir ?? 1) * this.dir, scale: o.scale, angle: o.angle }); }
-  word(text: string, x: number, y: number, scale = 1, z = 0.6): void { this.scene.vfx.word(text, { x: this.wx(x), y, z, dir: 1, scale }); }
+  /** what the camera shows at the moment, filled in by the director */
+  view = { x: 0, y: 1.1, z: 0, dist: 4.6, pitch: 0, fov: 32 };
+  /** comic word; moves into the picture by itself if it would be cut off */
+  word(text: string, x: number, y: number, scale = 1, z = 0.6): void {
+    const v = this.view, h = Math.tan((v.fov * Math.PI) / 360) * Math.max(0.6, v.dist - z + v.z), w = (h * 16) / 9, s = Math.min(scale * h * 0.85, (w * 1.7) / (text.length * 0.2)), top = v.y + Math.tan((v.pitch * Math.PI) / 180) * (z - v.z) + h * 0.95 - 0.36 * s, side = Math.max(0, w - text.length * 0.1 * s);
+    this.scene.vfx.word(text, { x: this.wx(Math.max(v.x - side, Math.min(v.x + side, x))), y: Math.min(y, top), z, dir: 1, scale: s });
+  }
+  /** where a fighter stands right now, in script coordinates */
+  at(v: FighterView): { x: number; y: number; z: number } { const o = v.override; return { x: ((o?.x ?? this.cx) - this.cx) * this.dir, y: o?.y ?? 0, z: o?.z ?? 0 }; }
   sfx(name: Parameters<typeof audio.sfx>[0], o?: Parameters<typeof audio.sfx>[1]): void { audio.sfx(name, o); }
   shake(v: number): void { this.scene.camera.shake(v, this.dir); }
   flash(v = 1): void { this.scene.flash(v); }
   /** 0 = normal light, 1 = almost black (only the characters' rim light stays) */
   dark(v: number): void { this.scene.darken(v); }
+  say(who: 'a' | 'd', line: VoiceLine): void { this.scene.say(who === 'a' ? this.cine.by : ((1 - this.cine.by) as 0 | 1), line); }
+
+  /** runs when the film ends or is cut off: everything that changes a fighter must be undone here */
+  undo(fn: () => void): void { this.undos.push(fn); }
+  add<T extends THREE.Object3D>(o: T, x = o.position.x, y = o.position.y, z = o.position.z): T { o.position.set(x, y, z); this.stage.add(o); return o; }
+  /** hides a piece of a fighter until show() or the end of the film */
+  hide(...list: (THREE.Object3D | undefined)[]): void { for (const o of list) if (o?.visible) { o.visible = false; this.undo(() => { o.visible = true; }); } }
+  show(...list: (THREE.Object3D | undefined)[]): void { for (const o of list) if (o) o.visible = true; }
+  /** hangs a prop on a fighter (hand, head ...) */
+  attach<T extends THREE.Object3D>(parent: THREE.Object3D, o: T, x = 0, y = 0, z = 0): T { o.position.set(x, y, z); parent.add(o); this.undo(() => o.removeFromParent()); return o; }
+  /** resizes a piece of a fighter */
+  size(o: THREE.Object3D | undefined, s: number): void { if (!o) return; if (!this.sized.has(o)) { this.sized.add(o); this.undo(() => o.scale.set(1, 1, 1)); } o.scale.setScalar(s); }
+  private sized = new Set<THREE.Object3D>();
+  private copy(o: THREE.Object3D): THREE.Object3D { const keep: [THREE.Object3D, Record<string, unknown>][] = []; o.traverse((c) => { keep.push([c, c.userData]); c.userData = {}; }); const r = o.clone(true); for (const [c, u] of keep) c.userData = u; r.visible = true; return r; }
+  /** copy of a weapon, centred on its grip, length along +Y */
+  ghost(o: THREE.Object3D): THREE.Group { const g = new THREE.Group(), c = this.copy(o); c.position.set(0, 0, 0); c.quaternion.identity(); c.scale.set(1, 1, 1); g.add(c); this.ghosts.push(g); return g; }
+  /** leaves a copy of a weapon where it is right now and takes the original away */
+  leave(o: THREE.Object3D): THREE.Group {
+    o.updateWorldMatrix(true, false); this.stage.updateWorldMatrix(true, false); const g = this.ghost(o);
+    new THREE.Matrix4().copy(this.stage.matrixWorld).invert().multiply(o.matrixWorld).decompose(g.position, g.quaternion, g.scale); this.stage.add(g); this.hide(o); return g;
+  }
+  /** copy of a head with everything on it, centred, looks into the camera */
+  head(v: FighterView): THREE.Group { const g = this.ghost(v.body.head); g.children[0].rotation.y = -Math.PI / 2; return g; }
+  /** copy of an arm with its weapon, starts at the shoulder, goes along +Y */
+  limb(v: FighterView, side: 'L' | 'R'): THREE.Group {
+    const a = side === 'L' ? v.body.armL : v.body.armR, g = new THREE.Group(); let y = 0;
+    for (const [o, len] of [[a.upper, v.body.dims.upperArm], [a.fore, v.body.dims.foreArm], [a.hand, 0]] as const) { const c = this.copy(o); c.position.set(0, y, 0); c.quaternion.identity(); c.scale.set(1, 1, 1); g.add(c); y += len; }
+    this.ghosts.push(g); return g;
+  }
+  finish(): void {
+    for (const f of this.undos.reverse()) f(); this.undos = [];
+    for (const g of this.ghosts) g.removeFromParent(); // shares its geometry with the fighter
+    this.stage.removeFromParent(); freeTree(this.stage);
+  }
 }
 
 const ease = (e: CineEase | undefined, u: number): number => {
@@ -70,8 +121,16 @@ function at<K extends { f: number; e?: CineEase }>(keys: K[], t: number): [K, K,
 }
 const num = (a: number | undefined, b: number | undefined, d: number, u: number) => { const x = a ?? d, y = b ?? d; return x + (y - x) * u; };
 
+function fill(s: CineScript): CineScript {
+  let c: CamKey = { f: 0, x: 0, y: 1.1, z: 0, dist: 4.6, yaw: 0, pitch: 2, roll: 0, fov: 32 };
+  const actor = (keys: ActorKey[], home: number): ActorKey[] => {
+    let a: ActorKey = { f: 0, x: home, y: 0, z: 0, scale: 1, visible: true, look: 1, p: BASES.stand };
+    return keys.map((k) => (a = { ...a, e: undefined, active: undefined, trail: undefined, ...k, p: { ...(k.base ? BASES[k.base] : a.p), ...k.p } }));
+  };
+  return { ...s, cam: s.cam.map((k) => (c = { ...c, e: undefined, ...k })), a: actor(s.a, -0.62), d: actor(s.d, 0.62) };
+}
 const scripts = new Map<string, CineScript>();
-export const addCines = (list: CineScript[]): void => { for (const s of list) scripts.set(s.id, s); };
+export const addCines = (list: CineScript[]): void => { for (const s of list) scripts.set(s.id, fill(s)); };
 const files = import.meta.glob<{ default: CineScript[] | CineScript }>('./scripts/*.ts', { eager: true });
 for (const f of Object.values(files)) addCines(Array.isArray(f.default) ? f.default : [f.default]);
 
@@ -81,30 +140,49 @@ export class Director {
   constructor(scene: FightScene) { this.sc = scene; }
   get running(): boolean { return this.k !== null; }
 
+  private ready: { id: string; by: 0 | 1; k: CineKit } | null = null;
+  /** builds props and shaders while the picture stands still before the attack, so that the film starts without a hitch */
+  prepare(w: World, by: 0 | 1, id: string): void {
+    this.drop(); const s = scripts.get(id) ?? scripts.get('default')!, k = new CineKit(this.sc, w, { id, by, t: 0 } as Cine); s.setup?.(k);
+    const loose = new THREE.Group(); k.stage.add(loose);
+    for (const o of Object.values(k.data).flat()) if (o instanceof THREE.Object3D && !o.parent) loose.add(o);
+    const seen: THREE.Object3D[] = []; k.stage.traverse((o) => { if (!o.visible) { o.visible = true; seen.push(o); } });
+    this.sc.warmProps(k.stage); for (const o of seen) o.visible = false; for (const o of [...loose.children]) loose.remove(o); loose.removeFromParent();
+    this.ready = { id, by, k };
+  }
+  private drop(): void { this.ready?.k.finish(); this.ready = null; }
+
   /** call every frame before the scene is updated; alpha = part of a tick for smooth slow motion */
   update(w: World, dt: number, time: number): void {
     const c = w.cine;
     if (!c) { if (this.k) this.end(); return; }
     if (!this.k) {
-      this.k = new CineKit(this.sc, w, c); this.s = scripts.get(c.id) ?? scripts.get('default')!; this.sc.scene.add(this.k.stage); this.sc.inCine = true; this.shown = 0;
-      this.sc.darken(0); this.sc.camera.look(null, 100); this.s.setup?.(this.k);
+      const r = this.ready, use = r && r.id === c.id && r.by === c.by && r.k.dir === w.f[c.by].facing ? r.k : null; if (use) this.ready = null; else this.drop();
+      this.k = use ?? new CineKit(this.sc, w, c); this.k.place(w); this.s = scripts.get(c.id) ?? scripts.get('default')!; this.sc.scene.add(this.k.stage); this.sc.inCine = true; this.shown = 0;
+      // empty hands: weapons in front of the faces would spoil every joke
+      this.k.hide(this.k.victim.parts.armL?.object, this.k.victim.parts.armR?.object, this.k.attacker.parts.armL?.object);
+      this.sc.darken(0); this.sc.camera.look(null, 100); if (!use) this.s.setup?.(this.k);
     }
     const k = this.k, s = this.s!;
     this.shown = Math.max(c.t, 0); k.next(this.shown, dt, time);
     const [a, b, u] = at(s.cam, k.t), d = { x: 0, y: 1.1, z: 0, dist: 4.6, yaw: 0, pitch: 2, roll: 0, fov: 32 };
     const yaw = num(a.yaw, b.yaw, d.yaw, u);
+    Object.assign(k.view, { x: num(a.x, b.x, 0, u), y: num(a.y, b.y, 0, u), z: num(a.z, b.z, 0, u), dist: num(a.dist, b.dist, 0, u), pitch: num(a.pitch, b.pitch, 0, u), fov: num(a.fov, b.fov, 32, u) });
+    if (a.e === 'cut' && k.hit(a.f)) this.sc.vfx.hush?.();
     this.sc.camera.hold({ x: k.wx(num(a.x, b.x, d.x, u)), y: num(a.y, b.y, d.y, u), z: num(a.z, b.z, d.z, u), dist: num(a.dist, b.dist, d.dist, u), yaw: yaw * k.dir, pitch: num(a.pitch, b.pitch, d.pitch, u), roll: num(a.roll, b.roll, d.roll, u) * k.dir, fov: num(a.fov, b.fov, d.fov, u) });
     this.actor(k, s.a, -0.62, k.attacker, 1); this.actor(k, s.d, 0.62, k.victim, -1);
     s.fx?.(k);
   }
   private actor(k: CineKit, keys: ActorKey[], home: number, v: FightScene['views'][0], side: 1 | -1): void {
-    const [a, b, u] = at(keys, k.t), pa = { ...BASES[a.base ?? 'stand'], ...a.p } as Pose, pb = { ...BASES[b.base ?? 'stand'], ...b.p } as Pose, pose: Partial<Pose> = {};
+    const [a, b, u] = at(keys, k.t), pa = a.p as Pose, pb = b.p as Pose, pose: Partial<Pose> = {};
     for (const c of CHANNELS) pose[c] = pa[c] + (pb[c] - pa[c]) * u;
-    v.override = { x: k.wx(num(a.x, b.x, home, u)), y: num(a.y, b.y, 0, u), z: num(a.z, b.z, 0, u), scale: num(a.scale, b.scale, 1, u), visible: a.visible ?? true, face: a.face, facing: (side * (a.look ?? 1) * k.dir) as 1 | -1, pose };
+    v.override = { x: k.wx(num(a.x, b.x, home, u)), y: num(a.y, b.y, 0, u), z: num(a.z, b.z, 0, u), scale: num(a.scale, b.scale, 1, u), visible: a.visible ?? true, face: a.face, facing: (side * (a.look ?? 1) * k.dir) as 1 | -1, pose, active: a.active, trail: a.trail };
   }
+  /** gives everything back when the fight is left */
+  dispose(): void { this.end(); this.drop(); }
   end(): void {
     if (!this.k) return;
-    this.k.stage.removeFromParent(); this.k.attacker.override = null; this.k.victim.override = null;
+    this.k.finish(); this.k.attacker.override = null; this.k.victim.override = null;
     this.sc.camera.hold(null); this.sc.camera.cut(); this.sc.darken(0); this.sc.inCine = false; this.k = null; this.s = null;
   }
 }

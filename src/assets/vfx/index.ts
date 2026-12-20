@@ -93,6 +93,7 @@ export function createVfx(): VfxSystemX {
       bind(sprites, chunks, screen);
       spawn(kind, o.x, o.y, o.z ?? 0.4, Math.atan2(Math.sin(a), dir * Math.cos(a)), scale, o.color === undefined ? null : hxTo(tint, o.color), dir);
     },
+    hush() { words.hush(); },
     word(text: string, o: VfxOpts) { words.show(text, o.x, o.y, o.z ?? 0.6, o.dir ?? 1, o.scale ?? 1, o.color); },
     loop(kind: LoopKind): LoopFx { return loops.create(kind); },
     update(dt: number, camera: THREE.Camera) {

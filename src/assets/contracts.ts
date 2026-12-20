@@ -213,6 +213,8 @@ export interface VfxSystem {
   spawn(kind: VfxKind, o: VfxOpts): void;
   /** short comic word that pops up in the scene, e.g. "BONK!" */
   word(text: string, o: VfxOpts): void;
+  /** removes all words at once (camera cuts in films) */
+  hush?(): void;
   loop(kind: LoopKind): LoopFx;
   update(dt: number, camera: THREE.Camera): void;
   clear(): void;

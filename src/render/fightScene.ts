@@ -132,7 +132,9 @@ export class FightScene {
     this.impactT = Math.max(0, this.impactT - real * 60); fx.impact = this.flashes > 0.5 && this.impactT > 0 ? (this.impactT > 2.5 ? 2 : 1) : 0;
     this.chroma *= Math.exp(-real * 9); this.radial *= Math.exp(-real * 8);
     fx.chroma = this.chroma; fx.radial = this.radial; fx.centerX = this.fxX; fx.centerY = this.fxY;
-    fx.heat = this.opts.heat ?? 0;
+    // the sun gets hotter the more it loses: the stage melts along, the air only starts to shimmer later
+    const boss = this.views.findIndex((v) => v.def.boss === 'sun'), lost = boss < 0 ? 0 : 1 - Math.max(0, w.f[boss].hp) / this.views[boss].def.maxHp, warm = this.opts.heat ?? 0;
+    fx.heat = boss < 0 ? warm : warm * (0.35 + 0.65 * lost); this.stage.setHeat?.(boss < 0 ? warm * 0.4 : 0.12 + 0.88 * lost);
   }
   render(time: number): void { this.pipeline.render(this.scene, this.camera.cam, time); }
 
@@ -140,6 +142,10 @@ export class FightScene {
   /** two-tone impact frames */
   private impactFrames(n: number, color = 0x08101f) { this.impactT = n; this.pipeline.fx.impactColor.setHex(color); }
   darken(v: number) { this.darkWant = v; }
+  /** shaders and textures of props that join later */
+  warmProps(o: THREE.Object3D) { this.pipeline.warm(o, this.camera.cam, this.scene); }
+  /** a line for the finishing films */
+  say(i: 0 | 1, line: Parameters<typeof audio.voice>[1]) { this.voice(i, line, this.views[i].headPos.x, true); }
   flash(v: number) { this.flashT = Math.max(this.flashT, v); }
   readonly director = new Director(this);
 
@@ -173,6 +179,7 @@ export class FightScene {
 
   private snow(w: World, dt: number) {
     const live = new Set<number>();
+    if (this.inCine) { for (const v of this.piles.values()) v.mesh.visible = v.fly.visible = false; return; }
     for (const p of w.piles) {
       live.add(p.uid); const v = this.piles.get(p.uid); if (!v) continue;
       const k = Math.min(1, p.t / SNOW.fly), end = Math.min(1, (SNOW.life - p.t) / 90), r = 0.15 + Math.sqrt(p.amt) * 0.0082;
@@ -193,6 +200,7 @@ export class FightScene {
 
   private hazards(w: World, time: number) {
     const live = new Set<number>();
+    for (const m of this.haz.values()) m.visible = !this.inCine;
     for (const h of w.haz) {
       live.add(h.uid); let m = this.haz.get(h.uid);
       if (!m) {
@@ -288,6 +296,7 @@ export class FightScene {
         const f = w.f[e.who], v = this.views[e.who];
         this.darkWant = 0.95; audio.sfx('super_flash'); audio.duck(0.25, 1.1); V.spawn('super_flash', { x: v.headPos.x, y: v.headPos.y, z: 0.4, dir: f.facing, scale: e.level === 3 ? 1.6 : 1.1 });
         this.voice(e.who, 'super', f.x, true);
+        if (e.level === 3) { const id = v.def.moves.rage3?.hits[0]?.cine; if (id) this.director.prepare(w, e.who, id); }
         C.look({ x: f.x + f.facing * 0.25, y: f.y + 1.28, dist: e.level === 3 ? 2.1 : 2.9, yaw: f.facing * (e.level === 3 ? 28 : 14), pitch: -4, roll: f.facing * -4 }, 16);
         const n = e.level === 3 ? 900 : 660; setTimeout(() => { this.darkWant = e.level === 3 ? 0.4 : 0; C.look(null, 14); setTimeout(() => { if (!this.inCine) this.darkWant = 0; }, 500); }, n);
         break;
@@ -348,6 +357,7 @@ export class FightScene {
   inCine = false;
 
   dispose(): void {
+    this.director.dispose();
     this.director.end();
     for (const id of Object.keys(this.loops)) this.loops[id]?.stop();
     this.loops = {}; for (const l of this.beams.values()) l.stop(); this.beams.clear();

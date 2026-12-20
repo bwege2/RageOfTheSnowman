@@ -17,6 +17,8 @@ const TRAIL: Record<string, Parameters<TrailFx['setStyle']>[0]> = { sword: 'ice'
 export interface Override {
   /** world position (feet), everything optional */
   x?: number; y?: number; z?: number; facing?: 1 | -1; scale?: number; visible?: boolean; pose?: Partial<Pose>; clip?: string; t?: number; face?: Face;
+  /** weapons run, hands draw a trail (finishing films) */
+  active?: number; trail?: 'L' | 'R' | 'LR';
 }
 let blobTex: THREE.Texture | null = null;
 function blob(): THREE.Texture {
@@ -271,7 +273,7 @@ export class FighterView {
     const mv = f.state === 'attack' ? this.def.moves[f.slot!] ?? null : null;
     const on = (part: string) => (mv && (mv.part === part || (part === 'base' && (f.slot === 'rage1'))) && f.mt >= mv.first - 12 && f.mt <= mv.last + 6 ? 1 : 0);
     const ramp = (v: number, t: number) => v + (t - v) * Math.min(1, dt * 18);
-    this.activeL = ramp(this.activeL, on('armL')); this.activeR = ramp(this.activeR, on('armR')); this.activeH = ramp(this.activeH, on('head')); this.activeB = ramp(this.activeB, on('base')); this.activeK = ramp(this.activeK, on('back'));
+    const film = ov?.active ?? 0; this.activeL = ramp(this.activeL, Math.max(film, on('armL'))); this.activeR = ramp(this.activeR, Math.max(film, on('armR'))); this.activeH = ramp(this.activeH, on('head')); this.activeB = ramp(this.activeB, on('base')); this.activeK = ramp(this.activeK, on('back'));
     const st: PartState = { dt: running, time, active: 0, speed: running > 0 ? (dx / running) * facing : 0, airborne: y > 0.02, rage: fx.rage.value };
     this.extend(this.parts.armL, mv, 'armL', f, P.lx); this.extend(this.parts.armR, mv, 'armR', f, P.rx);
     const upd = (q: PartModel | undefined, a: number) => { if (q?.update) { st.active = a; q.update(st); } };
@@ -301,7 +303,7 @@ export class FighterView {
   private trail(t: TrailFx, p: PartModel | undefined, tip: THREE.Vector3, mv: Move | null, part: 'armL' | 'armR', f: Fighter, dt: number) {
     const arm = part === 'armL' ? this.body.armL : this.body.armR;
     if (p?.tip && p.hilt) { p.tip.getWorldPosition(tip); p.hilt.getWorldPosition(hilt); } else { arm.hand.getWorldPosition(tip); arm.fore.getWorldPosition(hilt); hilt.lerp(tip, 0.55); }
-    const on = !!mv && mv.part === part && f.mt >= mv.first - 4 && f.mt <= mv.last + 2 && mv.hits.length > 0;
+    const on = !!this.override?.trail?.includes(part === 'armL' ? 'L' : 'R') || (!!mv && mv.part === part && f.mt >= mv.first - 4 && f.mt <= mv.last + 2 && mv.hits.length > 0);
     if (on) t.setStyle(f.slot === 'rage3' ? 'rage' : f.overdrive ? 'ex' : TRAIL[this.def.loadout[part]] ?? 'plain');
     t.push(hilt, tip, on, f.hitstop > 0 ? 0 : dt);
   }

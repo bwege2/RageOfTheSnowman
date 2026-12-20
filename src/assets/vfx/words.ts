@@ -97,6 +97,9 @@ export class Words {
     this.place(w, null);
   }
 
+  /** takes all words away at once (camera cuts) */
+  hush(): void { for (const w of this.pool) { w.on = false; w.mesh.visible = false; } }
+
   private place(w: Word, cam: THREE.Camera | null): void {
     const t = w.age;
     const pop = 1 - 0.72 * Math.exp(-t * 34) * Math.cos(t * 36);
