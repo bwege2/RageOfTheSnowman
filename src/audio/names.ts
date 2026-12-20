@@ -56,7 +56,7 @@ export type MusicName = (typeof MUSIC)[number];
 
 export interface SfxManifest {
   /** name -> variants; `gain` 1 = normal, `pitch` = random pitch range (0.06 = +-6 %) */
-  sfx: Record<string, { files: string[]; gain?: number; pitch?: number; loop?: boolean }>;
+  sfx: Record<string, { files: string[]; gain?: number; pitch?: number; loop?: boolean; loopStart?: number; loopEnd?: number }>;
   voices: Record<string, Record<string, { files: string[]; gain?: number; pitch?: number }>>;
   announcer: Record<string, { files: string[]; gain?: number }>;
 }

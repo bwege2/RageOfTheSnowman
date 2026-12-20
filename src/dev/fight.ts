@@ -23,9 +23,9 @@ class Script implements Source {
 }
 document.body.style.cssText = 'margin:0;overflow:hidden;background:#000';
 const canvas = document.createElement('canvas'); canvas.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh'; document.body.append(canvas);
+await loadCore();
 const pipeline = new Pipeline(canvas, 'high'), scene = new FightScene(pipeline);
 const a = def(params.get('a'), 'A'), b = def(params.get('b'), 'B'), seed = num('seed', 1);
-await loadCore();
 await scene.load([a.d, b.d], { stage: (params.get('stage') ?? 'training') as StageId });
 const w = createWorld([a.d, b.d], { intro: 0 }, seed, [{ hp: a.hp, rage: num('rage', 0) }, { hp: b.hp }]);
 if (params.has('dist')) { w.f[0].x = -num('dist', 2) / 2; w.f[1].x = num('dist', 2) / 2; }

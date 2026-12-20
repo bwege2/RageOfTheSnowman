@@ -109,9 +109,9 @@ export class AudioEngine {
   loop(id: string, name: SfxName, gain: number, pitch = 1): void {
     const cur = this.loops.get(id), ac = this.ac; if (!ac) return;
     if (gain <= 0.001) { if (cur) { cur.gain.gain.setTargetAtTime(0, ac.currentTime, 0.05); cur.src.stop(ac.currentTime + 0.3); this.loops.delete(id); } return; }
-    if (cur) { cur.gain.gain.setTargetAtTime(gain, ac.currentTime, 0.04); cur.src.playbackRate.setTargetAtTime(pitch, ac.currentTime, 0.05); return; }
+    if (cur) { cur.gain.gain.setTargetAtTime(gain * (this.man?.sfx[name]?.gain ?? 1), ac.currentTime, 0.04); cur.src.playbackRate.setTargetAtTime(pitch, ac.currentTime, 0.05); return; }
     const s = this.man?.sfx[name]; if (!s?.files.length) return;
-    const r = this.play(s.files[0], this.bSfx, 0.0001, pitch, {}, true); if (r) { r.gain.gain.setTargetAtTime(gain * (s.gain ?? 1), ac.currentTime, 0.04); this.loops.set(id, r); }
+    const r = this.play(s.files[0], this.bSfx, 0.0001, pitch, {}, true); if (r) { if (s.loopEnd) { r.src.loopStart = s.loopStart ?? 0; r.src.loopEnd = s.loopEnd; } r.gain.gain.setTargetAtTime(gain * (s.gain ?? 1), ac.currentTime, 0.04); this.loops.set(id, r); }
   }
   stopLoops(): void { for (const id of [...this.loops.keys()]) this.loop(id, 'saw_idle', 0); }
 
