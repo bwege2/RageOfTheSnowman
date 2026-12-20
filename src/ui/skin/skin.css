@@ -252,6 +252,7 @@
 .perk { background:linear-gradient(rgba(5,8,22,.88),rgba(5,8,22,.55) 55%,rgba(5,8,22,.92)); }
 .perk-head h1, .grave h1 { position:relative; z-index:0; display:inline-block; padding:.08em .5em 0; color:#fff; -webkit-text-stroke:calc(var(--u)*1.3) var(--ink); paint-order:stroke fill; transform:skewX(-8deg) rotate(-2deg); letter-spacing:.02em; }
 .perk-head h1::before, .grave h1::before { content:""; position:absolute; inset:.12em -.1em .04em; z-index:-1; background:var(--flyer); -webkit-mask:var(--tx-brush) center/100% 100% no-repeat; mask:var(--tx-brush) center/100% 100% no-repeat; }
+.perk-row { margin-top:calc(var(--u)*3.4); }
 .perk-head p, .obit { display:table; margin:calc(var(--u)*.6) auto 0; background:var(--ink); padding:.12em 1.2em; transform:skewX(-10deg); font-weight:700; font-style:italic; }
 .card-perk { --rc:#9fb0c6; position:relative; background:#fbfeff; border:calc(var(--u)*.6) solid var(--ink); box-shadow:0 0 0 calc(var(--u)*.35) #fff, calc(var(--u)*1.2) calc(var(--u)*1.5) 0 calc(var(--u)*.35) var(--shade); padding:0 calc(var(--u)*2) calc(var(--u)*1.6); transition:transform .12s var(--punch); }
 .card-perk.r1 { --rc:var(--p1); border-color:var(--ink); } .card-perk.r2 { --rc:var(--gold); border-color:var(--ink); background:#fff6d2; }
@@ -262,7 +263,7 @@
 .card-perk b { font-size:calc(var(--u)*4.3); margin-top:calc(var(--u)*.6); } .card-perk p { font-weight:800; font-size:calc(var(--u)*2.7); line-height:1.15; }
 .card-perk em { align-self:stretch; opacity:1; color:#4a5670; font-weight:700; font-size:calc(var(--u)*2.1); border-top:calc(var(--u)*.3) dashed #9fb0c6; padding-top:.6em; }
 .card-perk.is-focus { z-index:2; transform:translateY(calc(var(--u)*-3)) rotate(-1.5deg) scale(1.08); box-shadow:0 0 0 calc(var(--u)*.9) var(--rage), 0 0 0 calc(var(--u)*1.35) var(--ink), calc(var(--u)*1.8) calc(var(--u)*2.4) 0 calc(var(--u)*1.35) var(--shade); animation:card-up .5s calc(var(--i)*.09s) cubic-bezier(.2,1.4,.4,1) backwards, rs-card .22s var(--punch); }
-.card-perk.is-focus::after { content:""; position:absolute; left:50%; top:calc(var(--u)*-6.4); width:calc(var(--u)*6); height:calc(var(--u)*4.4); margin-left:calc(var(--u)*-3); background:var(--yel); clip-path:polygon(0 0,100% 0,50% 100%); animation:rs-drop .4s ease-in-out infinite alternate; }
+.card-perk.is-focus::after { content:""; position:absolute; left:50%; top:calc(var(--u)*-5); width:calc(var(--u)*4.6); height:calc(var(--u)*3.4); margin-left:calc(var(--u)*-2.3); background:var(--yel); clip-path:polygon(0 0,100% 0,50% 100%); animation:rs-drop .4s ease-in-out infinite alternate; }
 .card-perk.taken { box-shadow:0 0 0 calc(var(--u)*.9) var(--gold), 0 0 0 calc(var(--u)*1.35) var(--ink); }
 @keyframes rs-card { 0% { transform:translateY(calc(var(--u)*-5)) rotate(-4deg) scale(1.2); } } @keyframes rs-drop { to { transform:translateY(calc(var(--u)*1)); } }
 .rewards, .perk-mass { background:var(--ink); border-left:calc(var(--u)*1) solid var(--gold); box-shadow:var(--sticker); padding:calc(var(--u)*1) calc(var(--u)*2.2); font-weight:800; }
@@ -294,7 +295,7 @@
 .brand em { align-self:flex-start; margin-top:calc(var(--u)*.4); background:var(--ink); color:#fff; padding:.1em .8em; transform:rotate(-1.5deg); font-weight:700; font-size:calc(var(--u)*2); }
 .flyer-tabs { gap:calc(var(--u)*.5); padding:calc(var(--u)*.9) calc(var(--u)*.8) 0; }
 .ftab { min-width:0; background:#3a3b44; border-top:calc(var(--u)*.5) solid #5d5f72; padding:calc(var(--u)*.5) calc(var(--u)*.7); clip-path:polygon(0 0,calc(100% - var(--u)*1.3) 0,100% calc(var(--u)*1.3),100% 100%,0 100%); transition:transform .1s var(--punch); }
-.ftab span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-transform:uppercase; letter-spacing:.02em; } .ftab small { opacity:.8; font-style:italic; font-weight:700; }
+.ftab { font-size:calc(var(--u)*1.85); column-gap:.3em; } .ftab .ic { width:calc(var(--u)*3); height:calc(var(--u)*3); } .ftab span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-transform:uppercase; letter-spacing:0; } .ftab small { opacity:.8; font-style:italic; font-weight:700; }
 .ftab.on { background:var(--yel); border-top-color:#fff; }
 .ftab.is-focus { outline:0; background:var(--flyer); color:#fff; border-top-color:var(--yel); transform:translateY(calc(var(--u)*-.6)) scale(1.05); }
 .flyer-grid { gap:calc(var(--u)*1.4); padding:calc(var(--u)*1.7) calc(var(--u)*1.8); }

@@ -80,7 +80,7 @@ export class Pair {
   async build(): Promise<void> {
     this.building = true; this.sig = this.picks.map((p) => JSON.stringify(p)); const old = this.show as Show | undefined, n = await Show.create('training', this.defs());
     if (old && app.mode !== old) { n.dispose(); return; }
-    this.show = n; app.setMode(n); n.actor(0, { x: -0.95, facing: 1 }); n.actor(1, { x: 0.95, facing: -1 }); n.shot({ x: 0, y: 0.92, dist: 5.2, yaw: 0, pitch: 2 }, 5, true); this.building = false;
+    this.show = n; app.setMode(n); n.actor(0, { x: -0.66, facing: 1 }); n.actor(1, { x: 0.66, facing: -1 }); n.shot({ x: 0, y: 0.84, dist: 5.9, yaw: 0, pitch: 2 }, 5, true); this.building = false;
   }
   touch(): void { this.dirty = 0.12; }
   frame(dt: number): void {
