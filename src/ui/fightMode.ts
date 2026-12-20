@@ -1,0 +1,130 @@
+// One fight from the entrance to the last words. Used by the arena, versus, training and online play.
+import { FightScene } from '../render/fightScene.ts';
+import { audio } from '../audio/engine.ts';
+import type { AnnouncerLine, MusicName, VoiceSet } from '../audio/names.ts';
+import type { StageId } from '../assets/contracts.ts';
+import { FightRunner, type Source } from '../game/fight.ts';
+import { pickOne, t, tr } from '../game/lang.ts';
+import type { Opponent } from '../game/opponents.ts';
+import { save } from '../game/save.ts';
+import type { FighterDef, GameEvent, World, WorldOpts } from '../sim/types.ts';
+import { createWorld } from '../sim/world.ts';
+import { app, type Mode, type Screen } from './app.ts';
+import { div, raf } from './dom.ts';
+import { Hud, type SideInfo } from './hud.ts';
+import { input, type Nav } from '../game/input.ts';
+
+export interface FightSetup {
+  defs: [FighterDef, FighterDef]; info: [SideInfo, SideInfo]; stage: StageId; music: MusicName; heat?: number; voices?: [VoiceSet, VoiceSet];
+  opts?: Partial<WorldOpts>; seed?: number; start?: { hp?: number; rage?: number; frost?: number }[];
+  sources(w: World): [Source, Source];
+  /** entrance: opponent introduces himself / short / nothing at all */
+  intro: 'story' | 'short' | 'none';
+  foe?: Opponent;
+  boss?: boolean; rounds?: number; round?: number; tag?: string; time?: boolean;
+  onEvent?(e: GameEvent, w: World, m: FightMode): void;
+  onTick?(w: World, m: FightMode): void;
+  /** called once when everything has been said */
+  onEnd(w: World, m: FightMode): void;
+  onPause?(m: FightMode): void;
+  /** called right before the first frame, e.g. to replace the stepper */
+  prepare?(m: FightMode): void;
+}
+const LINES = { ready: tr('READY?', 'BEREIT?'), fight: tr('FIGHT!', 'LOS!'), round: tr('ROUND', 'RUNDE'), final: tr('FINAL ROUND', 'LETZTE RUNDE'), ko: 'K.O.', dko: tr('DOUBLE K.O.', 'DOPPEL-K.O.'), time: tr('TIME UP', 'ZEIT UM'), perfect: tr('PERFECT', 'MAKELLOS'), boss: tr('BOSS FIGHT', 'BOSSKAMPF'), skip: tr('press any button to skip', 'beliebige Taste zum Überspringen') };
+
+export class FightMode implements Mode {
+  readonly el = div('scr fight'); readonly screen: Screen = { el: this.el, nav: (n) => this.nav(n) }; scene!: FightScene; w!: World; run!: FightRunner; hud!: Hud; readonly o: FightSetup;
+  /** seconds since the start of the entrance */
+  private it = 0; private stepNo = 0; private time = 0; private ended = false; private koT = 0; private said = false; private skipAt = 0;
+  started = false; paused = false;
+  constructor(o: FightSetup) { this.o = o; }
+  static async create(o: FightSetup): Promise<FightMode> {
+    const m = new FightMode(o); app.setMode(null); m.scene = new FightScene(app.pipeline);
+    const s = m.scene; s.flashes = save.settings.flashes ? 1 : 0; s.camera.shakeAmount = save.settings.shake; s.camera.resize(app.aspect);
+    await s.load(o.defs, { stage: o.stage, heat: o.heat, voices: o.voices });
+    m.w = createWorld(o.defs, { time: 99, intro: 1e9, ...o.opts }, o.seed ?? (Math.random() * 1e9) | 0, o.start ?? []);
+    m.run = new FightRunner(m.w, s, o.sources(m.w)); m.run.onEvent = (e, w) => m.event(e, w); m.run.onTick = (w) => { input.endTick(); o.onTick?.(w, m); };
+    m.hud = new Hud(s, o.defs, o.info, { rounds: o.rounds, boss: o.boss, time: o.time, tag: o.tag }); m.el.append(m.hud.el);
+    o.prepare?.(m);
+    await m.portraits();
+    app.setMode(m); void audio.music(o.music);
+    return m;
+  }
+  /** two small pictures of the heads, taken with the real models */
+  private async portraits(): Promise<void> {
+    const s = this.scene, p = app.pipeline, w = this.w, cam = s.camera;
+    for (const i of [0, 1] as const) {
+      w.f[i].state = 'idle';
+      for (let k = 0; k < 8; k++) s.update(w, 1 / 60, 1 / 60, k / 60);
+      const v = s.views[i], big = v.body.dims.headR / 0.25; cam.hold({ x: v.headPos.x + (i ? -0.04 : 0.04), y: v.headPos.y, dist: 1.75 * big, yaw: i ? -26 : 26, pitch: 4, roll: 0, fov: 28 });
+      cam.resize(1.25); app.pipeline.resize(200, 160); s.update(w, 0, 0, 0.2); s.views[(1 - i) as 0 | 1].group.visible = false; s.render(0.2);
+      const c = document.createElement('canvas'); c.width = 200; c.height = 160; c.getContext('2d')!.drawImage(p.renderer.domElement, 0, 0, 200, 160); this.hud.sides[i].portrait.replaceChildren(c);
+      s.views[(1 - i) as 0 | 1].group.visible = true;
+    }
+    for (const i of [0, 1] as const) w.f[i].state = 'intro';
+    cam.hold(null); cam.cut(); app.size(); cam.resize(app.aspect); await raf();
+  }
+  resize(aspect: number): void { this.scene.camera.resize(aspect); }
+
+  // ---------------------------------------------------------------------------------------------- frame
+
+  frame(dt: number): void {
+    // behind the wipe: draw (so that shaders compile), but do not start yet
+    if (app.busy && !this.time) { this.scene.update(this.w, 1 / 60, dt, 0.1); this.scene.render(0.1); return; }
+    this.time += dt; if (!this.paused) this.entrance(dt);
+    this.run.paused = this.paused; this.run.frame(dt); this.hud.update(this.w, this.paused ? 0 : dt);
+    if (!this.paused) this.finale(dt);
+  }
+
+  private entrance(dt: number): void {
+    if (this.started) return; this.it += dt; const o = this.o, C = this.scene.camera, f = this.w.f, I = this.it, h = this.hud, at = (n: number, s: number, fn: () => void) => { if (this.stepNo === n && I >= s) { this.stepNo++; fn(); } };
+    const go = (s: number) => {
+      at(10, s, () => { h.clearCenter(); h.hush(); C.look(null, 5); const r = o.round ?? 0; if (r) { const last = (o.info[0].wins ?? 0) + (o.info[1].wins ?? 0) >= 2 * ((o.rounds ?? 2) - 1); h.announce(last ? t(LINES.final) : `${t(LINES.round)} ${r}`, 'round', 900); audio.announce((last ? 'round_final' : `round_${Math.min(2, r)}`) as AnnouncerLine); } else { h.announce(t(LINES.ready), 'round', 750); audio.announce('ready'); } audio.sfx('round_start'); });
+      at(11, s + 1.15, () => { h.announce(t(LINES.fight), 'go', 700); audio.announce('fight'); this.begin(); });
+    };
+    const B = this.scene.views[1].body.dims, hy = B.headY;
+    if (o.intro === 'none') { this.stepNo = 99; this.begin(); return; }
+    h.el.classList.toggle('pre', o.intro === 'story' && this.stepNo <= 10);
+    if (o.intro === 'short' || !o.foe) { if (this.stepNo < 10) this.stepNo = 10; go(0.35); return; }
+    const foe = o.foe;
+    at(0, 0.15, () => { C.look({ x: f[1].x - 0.62 * (hy / 1.5), y: hy * 0.66, dist: 4.7 * (hy / 1.5), yaw: -20, pitch: -1, roll: 2, fov: 32 }, 4); if (o.boss) { audio.announce('boss'); audio.sfx('crowd_gasp'); } else audio.announce('challenger'); h.card(1, t(foe.name), t(foe.title), foe.hint ? t(foe.hint) : ''); });
+    at(1, 1.0, () => { const l = pickOne(foe.intro); h.say(1, t(l), 4); audio.voice(foe.voice, 'talk'); });
+    if (this.stepNo === 2) this.stepNo = 10;
+    go(4.6);
+  }
+  private begin(): void { this.started = true; this.w.opts.intro = this.w.phaseT; this.scene.camera.look(null, 6); }
+  /** any button during the entrance */
+  skip(): void { if (this.started || this.it < 0.5 || this.stepNo > 10) return; this.stepNo = 10; this.it = Math.max(this.it, 4.6); }
+
+  private finale(dt: number): void {
+    const w = this.w; if (w.phase !== 'ko' && w.phase !== 'over') return; this.koT += dt; const o = this.o, win = w.winner === 0 || w.winner === 1 ? w.winner : null, h = this.hud;
+    if (win !== null && this.koT > 2.5 && !this.said) {
+      this.said = true; const f = w.f[win]; this.scene.camera.look({ x: f.x + f.facing * 0.2, y: this.scene.views[win].body.dims.headY * 0.8, dist: 3.2 * this.scene.views[win].body.dims.headY / 1.5, yaw: f.facing * 18, pitch: -2, roll: 0, fov: 32 }, 4);
+      if (o.foe) { const l = win === 0 ? pickOne(o.foe.lose) : pickOne(o.foe.win); h.say(1, t(l), 4); audio.voice(o.foe.voice, win === 0 ? 'hurt_light' : 'laugh'); }
+    }
+    if (!this.ended && (this.koT > (o.foe ? 6.4 : 4) || (this.skipAt && this.koT > 2))) { this.ended = true; h.hush(); o.onEnd(w, this); }
+  }
+
+  private event(e: GameEvent, w: World): void {
+    this.hud.event(e, w); this.o.onEvent?.(e, w, this);
+    if (e.e === 'trait') { const foe = this.o.foe, l = e.who === 1 ? foe?.says?.[e.id === 'market' ? ((e.v ?? 0) > 0 ? 'market_up' : 'market_down') : e.id] : null; if (l) this.hud.say(1, t(pickOne(l)), 1.7); }
+    if (e.e === 'ko') {
+      const h = this.hud;
+      if (e.by === 'time') { h.announce(t(LINES.time), 'ko', 1800); audio.announce('time_up'); }
+      else if (e.who === -1) { h.announce(t(LINES.dko), 'ko', 2200); audio.announce('double_ko'); }
+      else { const win = w.f[(1 - e.who) as 0 | 1], flawless = win.stats.taken < 1; h.announce(LINES.ko, 'ko', 2000, flawless ? t(LINES.perfect) : ''); audio.announce('ko'); if (flawless) setTimeout(() => audio.announce('perfect'), 1500); }
+      void audio.music(null, 0.5);
+    }
+  }
+
+  // ---------------------------------------------------------------------------------------------- input
+
+  nav(n: Nav): boolean {
+    if (!this.started) { if (n === 'back' && app.navFrom === 'keys') this.o.onPause?.(this); else this.skip(); return true; }
+    if (this.w.phase !== 'fight') { this.skipAt = 1; return true; }
+    if (n === 'start' || (n === 'back' && app.navFrom === 'keys')) this.o.onPause?.(this);
+    return true;
+  }
+  pause(v: boolean): void { this.paused = v; audio.muffle(v ? 0.7 : 0); if (v) audio.stopLoops(); }
+  dispose(): void { this.run.paused = true; this.scene.dispose(); audio.muffle(0); }
+}

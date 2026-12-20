@@ -114,6 +114,8 @@ export class Cpu {
     if (this.guardT < 0) this.guardT++;
     if (this.guardT > 0) { this.guardT--; return this.guard(me, op, od, s, away); }
 
+    // nobody likes to be hit while the announcer is still talking
+    if (w.phaseT < lerp(95, 34, this.level)) { if (--this.think > 0) return this.holdBits; this.think = 9 + Math.floor(this.r() * 14); return (this.holdBits = this.chance(0.4) ? F : this.chance(0.3) ? B : 0); }
     // --- own plans
     if (--this.think > 0) return this.holdBits;
     return this.plan(w, me, op, d, od, dist, F, B);
