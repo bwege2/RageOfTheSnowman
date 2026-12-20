@@ -70,7 +70,7 @@ export const input = new Input();
 
 // ------------------------------------------------------------------------------------------------ menus
 
-export type Nav = 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'alt' | 'prev' | 'next';
+export type Nav = 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'alt' | 'prev' | 'next' | 'start';
 /** gamepad navigation with key repeat; keyboard goes through DOM events */
 export class PadNav {
   private hold: Partial<Record<Nav, number>> = {};
@@ -79,13 +79,13 @@ export class PadNav {
     for (const p of input.pads()) {
       const b = (i: number) => p.buttons[i]?.pressed, x = p.axes[0] ?? 0, y = p.axes[1] ?? 0;
       if (b(12) || y < -0.6) on.add('up'); if (b(13) || y > 0.6) on.add('down'); if (b(14) || x < -0.6) on.add('left'); if (b(15) || x > 0.6) on.add('right');
-      if (b(0)) on.add('ok'); if (b(1)) on.add('back'); if (b(2) || b(3)) on.add('alt'); if (b(4)) on.add('prev'); if (b(5)) on.add('next'); if (b(9)) on.add('ok');
+      if (b(0)) on.add('ok'); if (b(1)) on.add('back'); if (b(2) || b(3)) on.add('alt'); if (b(4)) on.add('prev'); if (b(5)) on.add('next'); if (b(9)) on.add('start');
     }
-    for (const n of ['up', 'down', 'left', 'right', 'ok', 'back', 'alt', 'prev', 'next'] as Nav[]) {
+    for (const n of ['up', 'down', 'left', 'right', 'ok', 'back', 'alt', 'prev', 'next', 'start'] as Nav[]) {
       if (!on.has(n)) { delete this.hold[n]; continue; }
       const t = this.hold[n];
       if (t === undefined) { this.hold[n] = now + 380; input.lastUsed = 'pad'; emit(n); }
-      else if (now > t && n !== 'ok' && n !== 'back' && n !== 'alt') { this.hold[n] = now + 110; emit(n); }
+      else if (now > t && n !== 'ok' && n !== 'back' && n !== 'alt' && n !== 'start') { this.hold[n] = now + 110; emit(n); }
     }
   }
 }

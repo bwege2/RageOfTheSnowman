@@ -1,0 +1,135 @@
+// The shell around everything: one canvas, one interface layer, a stack of screens, one main loop.
+import { audio } from '../audio/engine.ts';
+import { input, PadNav, type Nav } from '../game/input.ts';
+import { save } from '../game/save.ts';
+import { Pipeline } from '../render/pipeline.ts';
+import { div, Focus, h, raf, wait, type Child } from './dom.ts';
+import { icon } from './icon.ts';
+import { tip } from './texts.ts';
+
+/** whatever draws the 3D picture behind the interface */
+export interface Mode { frame(dt: number, now: number): void; resize(aspect: number): void; dispose(): void }
+export interface Screen {
+  el: HTMLElement;
+  /** return true if the screen handled it, otherwise focus navigation does */
+  nav?(n: Nav): boolean;
+  frame?(dt: number, now: number): void;
+  shown?(): void; closed?(): void;
+  back?(): void;
+  first?: HTMLElement | null;
+}
+const KEYS: Record<string, Nav> = {
+  ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
+  Enter: 'ok', NumpadEnter: 'ok', Space: 'ok', KeyJ: 'ok', Escape: 'back', Backspace: 'back', KeyQ: 'prev', KeyE: 'next', KeyX: 'alt', KeyR: 'alt',
+};
+
+class App {
+  canvas!: HTMLCanvasElement; pipeline!: Pipeline;
+  /** 16:9 box, --u = 1 % of its height */
+  ui!: HTMLElement; private layer!: HTMLElement; private wipeEl!: HTMLElement; private tipEl!: HTMLElement; private toasts!: HTMLElement; private fpsEl!: HTMLElement;
+  mode: Mode | null = null; stack: Screen[] = [];
+  readonly focus = new Focus();
+  private pads = new PadNav(); private held = new Map<string, number>();
+  busy = false; private last = 0; private slow = 0; private slowN = 0; private scaleI = 0; fps = 60;
+  aspect = 16 / 9;
+  /** where the last navigation command came from: B on a gamepad is an attack during a fight, Escape is not */
+  navFrom: 'keys' | 'pad' = 'keys';
+
+  init(): void {
+    this.canvas = document.createElement('canvas'); this.canvas.id = 'game';
+    this.layer = div('layer'); this.tipEl = div('wipe-tip');
+    this.wipeEl = div('wipe', ...Array.from({ length: 9 }, (_, i) => h('i', { style: `--i:${i}` })), this.tipEl); this.toasts = div('toasts'); this.fpsEl = div('fps');
+    this.ui = div('ui', this.layer, this.toasts);
+    document.body.replaceChildren(this.canvas, this.ui, this.wipeEl, this.fpsEl);
+    const q = save.settings.quality; this.pipeline = new Pipeline(this.canvas, q === 'auto' ? 'high' : q);
+    input.attach();
+    input.onKey((code) => { audio.unlock(); if (code === 'F2') this.fpsEl.classList.toggle('on'); const n = KEYS[code]; if (n) { this.held.set(code, performance.now() + 380); this.navFrom = 'keys'; this.nav(n); } });
+    addEventListener('pointerdown', () => audio.unlock());
+    addEventListener('resize', () => this.size()); this.size(); this.settings();
+    document.addEventListener('visibilitychange', () => { audio.muted = document.hidden; audio.applyVolume(); });
+    requestAnimationFrame((t) => { this.last = t; this.loop(t); });
+  }
+  size(): void {
+    const w = Math.max(1, innerWidth), hh = Math.max(1, innerHeight), H = Math.min(hh, w / (16 / 9)), W = Math.min(w, H * 2.05);
+    this.aspect = w / hh; this.pipeline.resize(w, hh); this.mode?.resize(this.aspect);
+    this.ui.style.cssText = `width:${W}px;height:${H}px;left:${(w - W) / 2}px;top:${(hh - H) / 2}px;--u:${H / 100}px`;
+    this.wipeEl.style.setProperty('--u', `${H / 100}px`);
+  }
+  /** volume, shake, picture quality */
+  settings(): void {
+    const s = save.settings; Object.assign(audio.vol, { master: s.master, music: s.music, sfx: s.sfx, voice: s.voice }); audio.applyVolume();
+    const q = s.quality === 'auto' ? 'high' : s.quality; if (this.pipeline.quality !== q) { this.pipeline.resScale = 1; this.scaleI = 0; this.pipeline.setQuality(q); this.mode?.resize(this.aspect); }
+    document.documentElement.lang = s.lang; document.documentElement.classList.toggle('calm', !s.flashes);
+  }
+
+  // ---------------------------------------------------------------------------------------------- loop
+
+  private loop(now: number): void {
+    requestAnimationFrame((t) => this.loop(t));
+    const dt = Math.min(0.1, Math.max(0.001, (now - this.last) / 1000)); this.last = now;
+    this.pads.poll(now, (n) => { audio.unlock(); this.navFrom = 'pad'; this.nav(n); });
+    for (const [c, t] of this.held) { if (!input.down.has(c)) this.held.delete(c); else if (now > t) { const n = KEYS[c]; if (n === 'up' || n === 'down' || n === 'left' || n === 'right') { this.held.set(c, now + 100); this.nav(n, true); } } }
+    this.mode?.frame(dt, now / 1000);
+    for (const s of [...this.stack]) s.frame?.(dt, now / 1000);
+    this.adapt(dt);
+  }
+  /** lowers the render resolution when the machine cannot keep up */
+  private adapt(dt: number): void {
+    this.fps += (1 / dt - this.fps) * 0.05;
+    if (this.fpsEl.classList.contains('on')) { const i = this.pipeline.renderer.info.render; this.fpsEl.textContent = `${this.fps.toFixed(0)} fps  ${i.calls} calls  ${(i.triangles / 1000).toFixed(0)}k tris  x${this.pipeline.resScale.toFixed(2)}`; }
+    if (save.settings.quality !== 'auto' || document.hidden || this.busy || !this.mode) { this.slow = this.slowN = 0; return; }
+    this.slow += dt; this.slowN++;
+    if (this.slow < 1.6) return;
+    const avg = this.slow / this.slowN; this.slow = this.slowN = 0;
+    const steps = [1, 0.85, 0.72, 0.6, 0.5];
+    if (avg > 1 / 51 && this.scaleI < steps.length - 1) { this.scaleI++; this.pipeline.resScale = steps[this.scaleI]; if (this.scaleI === 3) this.pipeline.quality = 'medium'; this.pipeline.resize(innerWidth, innerHeight); this.mode.resize(this.aspect); }
+  }
+
+  // ---------------------------------------------------------------------------------------------- screens
+
+  get top(): Screen | undefined { return this.stack[this.stack.length - 1]; }
+  nav(n: Nav, repeat = false): void {
+    if (this.busy) return; const s = this.top; if (!s) return;
+    if (s.nav?.(n)) return;
+    if (repeat && (n === 'ok' || n === 'back')) return;
+    if (n === 'back') { if (s.back) { audio.sfx('ui_back'); s.back(); } return; }
+    if (n === 'ok' || n === 'start') { this.focus.ok(); return; }
+    this.focus.move(n);
+  }
+  setMode(m: Mode | null): void { if (m === this.mode) return; this.mode?.dispose(); this.mode = m; m?.resize(this.aspect); }
+  /** puts a screen on top of the others */
+  open(s: Screen): void {
+    this.top?.el.classList.add('is-under'); this.stack.push(s); this.layer.append(s.el); this.focus.attach(s.el, s.first); s.shown?.();
+  }
+  close(s = this.top): void {
+    const i = s ? this.stack.indexOf(s) : -1; if (i < 0) return;
+    for (const x of this.stack.splice(i)) { x.closed?.(); x.el.remove(); }
+    const t = this.top; if (t) { t.el.classList.remove('is-under'); this.focus.attach(t.el, this.remember.get(t) ?? t.first); }
+  }
+  private remember = new Map<Screen, HTMLElement>();
+  /** opens a screen and comes back to the same button afterwards */
+  push(s: Screen): void { const t = this.top; if (t && this.focus.cur) this.remember.set(t, this.focus.cur); this.open(s); }
+  private clear(): void { for (const x of this.stack.splice(0)) { x.closed?.(); x.el.remove(); } this.remember.clear(); this.focus.attach(null); }
+
+  /** replaces everything behind a wall of snow */
+  async go(build: () => Screen | Promise<Screen>): Promise<void> {
+    if (this.busy) return; this.busy = true;
+    this.tipEl.textContent = ''; this.wipeEl.className = 'wipe in'; audio.sfx('ui_page');
+    const show = setTimeout(() => { this.tipEl.textContent = tip(); this.wipeEl.classList.add('is-slow'); }, 900);
+    await wait(430);
+    try { this.clear(); const s = await build(); this.open(s); } catch (e) { console.error(e); }
+    clearTimeout(show);
+    // two frames so that new shaders are compiled behind the snow
+    await raf(); await raf(); await raf();
+    this.busy = false; this.wipeEl.classList.remove('is-slow', 'in'); this.wipeEl.classList.add('out');
+    setTimeout(() => { if (!this.busy) this.wipeEl.className = 'wipe'; }, 600);
+  }
+  toast(ic: string, title: string, text: string): void {
+    const e = div('toast', h('i', { class: 'ic', html: icon(ic) }), div('toast-t', h('b', null, title), h('span', null, text))); this.toasts.append(e); audio.sfx('ui_unlock'); setTimeout(() => e.remove(), 5200);
+  }
+  ask(title: Child, text: Child, buttons: [string, () => void][]): void {
+    const s: Screen = { el: div('scr modal', div('panel dialog', h('h2', null, title), h('p', null, text), div('row', ...buttons.map(([l, f], i) => h('button', { class: `btn${i ? '' : ' is-first'}`, click: () => { audio.sfx('ui_select'); this.close(s); f(); } }, l))))), back: () => { this.close(s); buttons[buttons.length - 1][1](); } };
+    this.push(s);
+  }
+}
+export const app = new App();
