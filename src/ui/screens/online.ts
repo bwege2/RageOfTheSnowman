@@ -110,7 +110,7 @@ export class Room {
       case 'up': this.up = Math.max(this.up, clampInt(m.m, 0, 1e6)); if (this.up >= this.match) this.upWait?.(); break;
       case 'say': { const x = INSULTS[clampInt(m.i, 0, INSULTS.length - 1)]; this.onSay?.(o, t(x)); break; }
       case 'again': this.again[o] = true; this.onAgain?.(); if (this.me === 0) this.maybeAgain(); break;
-      case 'lobby': if (this.where === 'end') this.lobby(); break;
+      case 'lobby': if (this.where === 'end') this.lobby(); else if (this.where === 'fight') this.toLobby = true; break; // still watching the end of the fight: go there afterwards
     }
   }
   private lost(): void {
@@ -125,7 +125,7 @@ export class Room {
   // ---------------------------------------------------------------------------------------------- lobby
 
   lobby(): void {
-    this.where = 'lobby'; this.ready = [false, false]; this.wins = [0, 0]; this.again = [false, false]; this.session = this.before = null;
+    this.where = 'lobby'; this.toLobby = false; this.ready = [false, false]; this.wins = [0, 0]; this.again = [false, false]; this.session = this.before = null;
     void app.go(async () => {
       const pair = new Pair(this.picks), me = this.me, o = this.you; await pair.build(); void audio.music('title');
       const label = (i: 0 | 1) => `${t(nameOf(this.names[i]))}${i === me ? t(tr(' (you)', ' (du)')) : ''}`, says = [div('lob-say p1'), div('lob-say p2')]; let sayT = [0, 0];
@@ -153,8 +153,10 @@ export class Room {
 
   // ---------------------------------------------------------------------------------------------- fight
 
+  private toLobby = false;
+
   private async fight(seed: number): Promise<void> {
-    this.where = 'fight'; this.again = [false, false]; while (app.busy) await new Promise((r) => setTimeout(r, 50));
+    const match = this.match; this.where = 'fight'; this.toLobby = false; this.again = [false, false]; while (app.busy) await new Promise((r) => setTimeout(r, 50));
     await app.go(async () => {
       const st = STAGES[this.stage], me = this.me, round = this.wins[0] + this.wins[1] + 1, net = div('net-stat'), slow = div('net-slow', t(tr('Waiting for the other one ...', 'Warte auf den anderen ...'))), human = new Human();
       const voice = (i: 0 | 1) => (this.picks[i].who === 'own' ? 'snowman' as const : opponent(this.picks[i].who).voice), info = (i: 0 | 1) => ({ name: t(nameOf(this.names[i])), title: this.picks[i].who === 'own' ? (i === me ? t(tr('You', 'Du')) : '') : t(opponent(this.picks[i].who).name), wins: this.wins[i] });
@@ -162,11 +164,11 @@ export class Room {
       const m = await FightMode.create({
         defs: [pickDef(this.picks[0], 'P1'), pickDef(this.picks[1], 'P2')], info: [info(0), info(1)], stage: st[0], music: st[2], voices: [voice(0), voice(1)], intro: 'fixed', humans: [me], opts: { intro: INTRO }, seed, rounds: this.best, round: this.best > 1 ? round : 0, sources: () => [dummy, dummy],
         prepare: (fm) => {
-          this.before = this.session; const s = (this.session = new Rollback(me, this.match, (p) => this.send(p as unknown as Msg))); s.onDesync = (f) => { console.warn('desync at tick', f); if (over) return; over = true; app.ask(t(tr('TWO REALITIES', 'ZWEI WIRKLICHKEITEN')), t(tr('Both computers saw a different fight. Nobody wins, everybody is right.', 'Beide Computer haben einen anderen Kampf gesehen. Keiner gewinnt, alle haben recht.')), [['OK', () => this.lobby()]]); };
+          this.before = this.session; const s = (this.session = new Rollback(me, match, (p) => this.send(p as unknown as Msg))); s.onDesync = (f) => { console.warn('desync at tick', f); if (over) return; over = true; app.ask(t(tr('TWO REALITIES', 'ZWEI WIRKLICHKEITEN')), t(tr('Both computers saw a different fight. Nobody wins, everybody is right.', 'Beide Computer haben einen anderen Kampf gesehen. Keiner gewinnt, alle haben recht.')), [['OK', () => this.lobby()]]); };
           fm.run.stepper = (w) => { const ok = s.tick(w, () => human.next(w)), quiet = performance.now() - s.lastHeard; slow.classList.toggle('on', quiet > 1200); if (quiet > 15000 && !this.dead) { this.leave(); this.dead = false; this.lost(); } if (n++ % 30 === 0) net.textContent = `${Math.round(s.rtt)} ms`; return ok; };
         },
         onPause: (fm) => app.ask(t(tr('RUN AWAY?', 'ABHAUEN?')), t(tr('There is no pause online. He keeps hitting you while you read this.', 'Online gibt es keine Pause. Während du das liest, wirst du weiter verprügelt.')), [[t(tr('Keep fighting', 'Weiterkämpfen')), () => { void fm; }], [t(tr('Run away', 'Abhauen')), () => { this.leave(); void app.go(() => onlineScreen()); }]]),
-        onEnd: (w) => { if (!over) { over = true; this.round(w); } },
+        onEnd: (w) => { if (!over) { over = true; this.round(w, match); } },
       });
       m.hud.extra.append(net, slow); this.onSay = (i, text) => { m.hud.say(i, text, 2.6); };
       // both lift the curtain at the same time
@@ -174,11 +176,14 @@ export class Room {
       return m.screen;
     });
   }
-  private round(w: World): void {
+  private round(w: World, match: number): void {
     award({ w, me: this.me, won: w.winner === this.me, mode: 'online' });
+    // the host was faster and has already started the next round: its score contains this one
+    if (match !== this.match) return;
     const win = w.winner; if (win === 0 || win === 1) this.wins[win]++; else { this.wins[0]++; this.wins[1]++; }
     if (this.wins[0] < this.best && this.wins[1] < this.best) { if (this.me === 0) this.start(); return; }
-    this.where = 'end'; const draw = this.wins[0] === this.wins[1], who = this.wins[0] > this.wins[1] ? 0 : 1, mine = who === this.me, score = `${this.wins[0]} : ${this.wins[1]}`; void audio.music(draw || mine ? 'victory' : 'gameover');
+    this.where = 'end'; if (this.toLobby) { this.lobby(); return; }
+    const draw = this.wins[0] === this.wins[1], who = this.wins[0] > this.wins[1] ? 0 : 1, mine = who === this.me, score = `${this.wins[0]} : ${this.wins[1]}`; void audio.music(draw || mine ? 'victory' : 'gameover');
     const wait = h('p', null, ''); this.onAgain = () => { wait.textContent = this.again[this.you] ? t(tr('The other one wants more.', 'Der andere will mehr.')) : this.again[this.me] ? t(tr('Waiting for an answer ...', 'Warte auf Antwort ...')) : ''; };
     app.push({ el: div('scr finish duel-end', h('h1', null, draw ? t(tr('DRAW. BORING.', 'UNENTSCHIEDEN. LANGWEILIG.')) : mine ? t(tr('YOU WIN', 'GEWONNEN')) : t(tr('YOU ARE A PUDDLE', 'DU BIST EINE PFÜTZE'))), h('p', { class: 'obit' }, draw ? t(tr('Two puddles. One winner: the floor.', 'Zwei Pfützen. Ein Sieger: der Boden.')) : mine ? t(tr('Somewhere a stranger is shouting at a monitor.', 'Irgendwo schreit gerade jemand einen Monitor an.')) : t(tr('It was the lag. It is always the lag.', 'Es war der Lag. Es ist immer der Lag.'))), div('score', score), wait,
       div('row', h('button', { class: 'btn big is-first', click: () => { if (this.again[this.me]) return; this.again[this.me] = true; this.send({ k: 'again' }); this.onAgain?.(); if (this.me === 0) this.maybeAgain(); } }, t(tr('Rematch', 'Revanche'))), h('button', { class: 'btn', click: () => { this.send({ k: 'lobby' }); this.lobby(); } }, t(tr('Other parts', 'Andere Teile'))), h('button', { class: 'btn', click: () => { this.leave(); void app.go(() => menuScreen()); } }, t(tr('Enough', 'Reicht'))))) });
