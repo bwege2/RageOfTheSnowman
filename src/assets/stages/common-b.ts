@@ -1,12 +1,15 @@
-// Shared helpers of the stages factory, summit, basement and shop.
+// Shared helpers of all stages: geometry, batches with baked light, materials, signs, glows, particles. Crowds, light chains,
+// smoke, snow and sky are in kit.ts.
 //
 // The idea: almost everything static goes into a few merged meshes ("batches") with vertex colours. Static lamps are
 // baked into a per-vertex light attribute that is added as emissive (albedo x light), so a stage can have dozens of
 // coloured light pools for the price of none. Real lights are only the key light, a hemisphere and up to three extras.
+import '@fontsource/anton/latin-400.css';
+import '@fontsource/barlow-condensed/latin-800.css';
+import '@fontsource/sedgwick-ave-display/latin-400.css';
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
-const _c = new THREE.Color(), _v = new THREE.Vector3(), _n = new THREE.Vector3(), _nm = new THREE.Matrix3();
+const _c = new THREE.Color(), _nm = new THREE.Matrix3();
 const _e = new THREE.Euler(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
 
 /** Transform matrix from position, euler angles and scale. */
@@ -16,8 +19,37 @@ export function M(x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, 
 
 // ------------------------------------------------------------------------------------------------ geometry
 export const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
-/** chamfered box, origin in the centre */
-export const rbox = (w: number, h: number, d: number, r = 0.03, seg = 1) => new RoundedBoxGeometry(w, h, d, seg, Math.min(r, w / 2 - 1e-3, h / 2 - 1e-3, d / 2 - 1e-3));
+let BOX_I: number[] | null = null;
+/** Faces, edges and corners of a chamfered box. Vertex = corner (3 bits) x 3 + axis of the face it belongs to. */
+function boxIndex(): number[] {
+  if (BOX_I) return BOX_I;
+  const out: number[] = [], id = (k: number, a: number) => k * 3 + a;
+  const at = (i: number, q: number) => ((Math.floor(i / 3) >> q) & 1 ? 1 : -1) * (i % 3 === q ? 1 : 0.8);
+  const tri = (a: number, b: number, c: number) => {
+    const u = [0, 1, 2].map((q) => at(b, q) - at(a, q)), v = [0, 1, 2].map((q) => at(c, q) - at(a, q));
+    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    if (n[0] * at(a, 0) + n[1] * at(a, 1) + n[2] * at(a, 2) < 0) out.push(a, c, b); else out.push(a, b, c);
+  };
+  const quad = (a: number, b: number, c: number, d: number) => { tri(a, b, c); tri(a, c, d); };
+  for (let a = 0; a < 3; a++) {
+    const u = 1 << ((a + 1) % 3), v = 1 << ((a + 2) % 3), w = 1 << a;
+    for (const s of [0, w]) quad(id(s, a), id(s | u, a), id(s | u | v, a), id(s | v, a));
+    for (const s of [0, u]) for (const t of [0, v]) quad(id(s | t, (a + 1) % 3), id(s | t | w, (a + 1) % 3), id(s | t | w, (a + 2) % 3), id(s | t, (a + 2) % 3));
+  }
+  for (let k = 0; k < 8; k++) tri(id(k, 0), id(k, 1), id(k, 2));
+  return (BOX_I = out);
+}
+/** Chamfered box, origin in the centre. 24 vertices that carry the normals of the six faces, so the edges look rounded. */
+export function rbox(w: number, h: number, d: number, r = 0.03): THREE.BufferGeometry {
+  const c = Math.min(r, w * 0.49, h * 0.49, d * 0.49), H = [w / 2, h / 2, d / 2], pos = new Float32Array(72), nor = new Float32Array(72), uv = new Float32Array(48);
+  for (let k = 0, i = 0; k < 8; k++) for (let a = 0; a < 3; a++, i++) {
+    for (let q = 0; q < 3; q++) { const s = (k >> q) & 1 ? 1 : -1; pos[i * 3 + q] = s * (H[q] - (q === a ? 0 : c)); nor[i * 3 + q] = q === a ? s : 0; }
+    const U = a === 0 ? 2 : 0, V = a === 1 ? 2 : 1; uv[i * 2] = pos[i * 3 + U] / (2 * H[U]) + 0.5; uv[i * 2 + 1] = pos[i * 3 + V] / (2 * H[V]) + 0.5;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  g.setIndex(boxIndex()); return g;
+}
 /** box standing on y = 0 */
 export const crate = (w: number, h: number, d: number, r = 0.03) => rbox(w, h, d, r).translate(0, h / 2, 0);
 export const cyl = (rTop: number, rBot: number, h: number, seg = 12, open = false) => new THREE.CylinderGeometry(rTop, rBot, h, seg, 1, open);
@@ -59,9 +91,11 @@ export interface AddOpts {
   shade?: number;
   /** self-lit: colour is multiplied by this, baking does not touch the piece (above 1 it blooms) */
   glow?: number;
-  /** crowd animation: pivot x, pivot y, phase 0..1, amplitude */
+  /** moving figure: base x, y, z and phase 0..1 (whole numbers added to the phase make it sway more); belts use x */
   anim?: [number, number, number, number];
-  /** crowd animation: displacement of this piece when the figure waves / claps */
+  /** this piece is (part of) the head and turns to the fight, 1 = completely */
+  head?: number;
+  /** this piece is an arm: angle in radians when raised, shoulder relative to the base */
   arm?: [number, number, number];
   /** do not dispose the source geometry */
   keep?: boolean;
@@ -69,61 +103,66 @@ export interface AddOpts {
 
 /** Collects geometry with vertex colours and builds one mesh from it. */
 export class Batch {
-  private pos: number[] = []; private nor: number[] = []; private uv: number[] = []; private col: number[] = [];
-  private glow: number[] = []; private light: number[] = []; private anim: number[] = []; private arm: number[] = [];
-  private idx: number[] = [];
-  private n = 0; private baked = false; private hasAnim = false;
+  // typed arrays that double when they are full: much faster than pushing millions of numbers
+  private cap = 512; private icap = 1024; private n = 0; private ni = 0; private baked = false; private hasAnim = false;
+  private pos = new Float32Array(512 * 3); private nor = new Float32Array(512 * 3); private uv = new Float32Array(512 * 2); private col = new Float32Array(512 * 3);
+  private glow = new Float32Array(512); private light = new Float32Array(0); private anim = new Float32Array(0); private arm = new Float32Array(0); private idx = new Uint32Array(1024);
 
-  get tris(): number { return this.idx.length / 3; }
+  get tris(): number { return this.ni / 3; }
+  private room(v: number, i: number): void {
+    const more = (a: Float32Array<ArrayBuffer>, k: number) => { const b = new Float32Array(this.cap * k); b.set(a); return b; };
+    if (this.n + v > this.cap) { while (this.n + v > this.cap) this.cap *= 2; this.pos = more(this.pos, 3); this.nor = more(this.nor, 3); this.uv = more(this.uv, 2); this.col = more(this.col, 3); this.glow = more(this.glow, 1); if (this.hasAnim) { this.anim = more(this.anim, 4); this.arm = more(this.arm, 4); } }
+    if (this.ni + i > this.icap) { while (this.ni + i > this.icap) this.icap *= 2; const b = new Uint32Array(this.icap); b.set(this.idx); this.idx = b; }
+  }
 
   add(g: THREE.BufferGeometry, color: number | null, m?: THREE.Matrix4, o?: AddOpts): this {
-    const P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv, C = g.attributes.color;
-    const base = this.n, cnt = P.count, glow = o?.glow ?? 0;
+    const P = g.attributes.position as THREE.BufferAttribute, N = g.attributes.normal as THREE.BufferAttribute | undefined, U = g.attributes.uv as THREE.BufferAttribute | undefined, C = g.attributes.color as THREE.BufferAttribute | undefined, I = g.index;
+    const cnt = P.count, base = this.n, ic = I ? I.count : cnt; this.room(cnt, ic);
     if (color !== null) _c.setHex(color); else _c.setRGB(1, 1, 1);
-    if (m) _nm.getNormalMatrix(m);
+    const r = _c.r, gr = _c.g, b = _c.b, e = m?.elements, p = P.array, q = N?.array, u = U?.array, c = C?.array, pos = this.pos, nor = this.nor, uv = this.uv, col = this.col;
+    const ne = m ? _nm.getNormalMatrix(m).elements : null;
     let y0 = Infinity, y1 = -Infinity;
-    for (let i = 0; i < cnt; i++) {
-      _v.fromBufferAttribute(P, i); if (m) _v.applyMatrix4(m);
-      this.pos.push(_v.x, _v.y, _v.z);
-      if (_v.y < y0) y0 = _v.y; if (_v.y > y1) y1 = _v.y;
-      if (N) { _n.fromBufferAttribute(N, i); if (m) _n.applyMatrix3(_nm).normalize(); } else _n.set(0, 1, 0);
-      this.nor.push(_n.x, _n.y, _n.z);
-      if (U) this.uv.push(U.getX(i), U.getY(i)); else this.uv.push(0, 0);
-      if (C) this.col.push(_c.r * C.getX(i), _c.g * C.getY(i), _c.b * C.getZ(i)); else this.col.push(_c.r, _c.g, _c.b);
-      this.glow.push(glow); this.light.push(0, 0, 0);
-      if (o?.anim) { this.anim.push(o.anim[0], o.anim[1], o.anim[2], o.anim[3]); this.hasAnim = true; } else this.anim.push(0, 0, 0, 0);
-      if (o?.arm) this.arm.push(o.arm[0], o.arm[1], o.arm[2]); else this.arm.push(0, 0, 0);
+    for (let i = 0, j = base * 3, k = base * 2; i < cnt; i++, j += 3, k += 2) {
+      const a = i * 3, x = p[a], y = p[a + 1], z = p[a + 2];
+      if (e) { pos[j] = e[0] * x + e[4] * y + e[8] * z + e[12]; pos[j + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; pos[j + 2] = e[2] * x + e[6] * y + e[10] * z + e[14]; } else { pos[j] = x; pos[j + 1] = y; pos[j + 2] = z; }
+      const h = pos[j + 1]; if (h < y0) y0 = h; if (h > y1) y1 = h;
+      if (q) {
+        let nx = q[a], ny = q[a + 1], nz = q[a + 2];
+        if (ne) { const tx = ne[0] * nx + ne[3] * ny + ne[6] * nz, ty = ne[1] * nx + ne[4] * ny + ne[7] * nz, tz = ne[2] * nx + ne[5] * ny + ne[8] * nz, l = 1 / (Math.sqrt(tx * tx + ty * ty + tz * tz) || 1); nx = tx * l; ny = ty * l; nz = tz * l; }
+        nor[j] = nx; nor[j + 1] = ny; nor[j + 2] = nz;
+      } else { nor[j] = 0; nor[j + 1] = 1; nor[j + 2] = 0; }
+      if (u) { uv[k] = u[i * 2]; uv[k + 1] = u[i * 2 + 1]; }
+      if (c) { col[j] = r * c[a]; col[j + 1] = gr * c[a + 1]; col[j + 2] = b * c[a + 2]; } else { col[j] = r; col[j + 1] = gr; col[j + 2] = b; }
     }
-    if (o?.shade !== undefined && y1 > y0) {
-      for (let i = 0; i < cnt; i++) {
-        const k = o.shade + (1 - o.shade) * ((this.pos[(base + i) * 3 + 1] - y0) / (y1 - y0)), j = (base + i) * 3;
-        this.col[j] *= k; this.col[j + 1] *= k; this.col[j + 2] *= k;
-      }
+    this.glow.fill(o?.glow ?? 0, base, base + cnt);
+    if (o?.anim || this.hasAnim) {
+      if (!this.hasAnim) { this.hasAnim = true; this.anim = new Float32Array(this.cap * 4); this.arm = new Float32Array(this.cap * 4); }
+      const A = o?.anim, R = o?.arm, H = o?.head ?? 0;
+      if (A) for (let i = base * 4; i < (base + cnt) * 4; i += 4) { this.anim[i] = A[0]; this.anim[i + 1] = A[1]; this.anim[i + 2] = A[2]; this.anim[i + 3] = A[3]; if (R) { this.arm[i + 1] = R[0]; this.arm[i + 2] = R[1]; this.arm[i + 3] = R[2]; } else this.arm[i] = H; }
     }
-    const flip = m ? m.determinant() < 0 : false;
-    if (g.index) {
-      const I = g.index;
-      for (let i = 0; i < I.count; i += 3) {
-        const a = I.getX(i) + base, b = I.getX(i + 1) + base, c = I.getX(i + 2) + base;
-        if (flip) this.idx.push(a, c, b); else this.idx.push(a, b, c);
-      }
-    } else for (let i = 0; i < cnt; i += 3) { if (flip) this.idx.push(base + i, base + i + 2, base + i + 1); else this.idx.push(base + i, base + i + 1, base + i + 2); }
-    this.n += cnt;
+    if (o?.shade !== undefined && y1 > y0) for (let j = base * 3; j < (base + cnt) * 3; j += 3) { const k = o.shade + (1 - o.shade) * ((pos[j + 1] - y0) / (y1 - y0)); col[j] *= k; col[j + 1] *= k; col[j + 2] *= k; }
+    const s = m && m.determinant() < 0 ? 1 : 0, idx = this.idx, t = I?.array; let w = this.ni;
+    for (let i = 0; i < ic; i += 3, w += 3) { idx[w] = base + (t ? t[i] : i); idx[w + 1 + s] = base + (t ? t[i + 1] : i + 1); idx[w + 2 - s] = base + (t ? t[i + 2] : i + 2); }
+    this.n += cnt; this.ni += ic;
     if (!o?.keep) g.dispose();
     return this;
   }
 
-  /** Bake static lamps into the vertices. ambient / sky: [colour, power]; sky is weighted by how much a face looks up. */
-  bake(lights: BakeLight[], ambient?: [number, number], sky?: [number, number], wrap = 0.35): this {
+  /** Bake static lamps into the vertices. ambient / sky: [colour, power]; sky is weighted by how much a face looks up.
+   *  suns: light from far away as [x, y, z of the direction it comes from, colour, power] */
+  bake(lights: BakeLight[], ambient?: [number, number], sky?: [number, number], wrap = 0.35, suns: [number, number, number, number, number][] = []): this {
     this.baked = true;
+    const SU = suns.map((l) => { const n = Math.hypot(l[0], l[1], l[2]); _c.setHex(l[3]); return [l[0] / n, l[1] / n, l[2] / n, _c.r * l[4], _c.g * l[4], _c.b * l[4]]; });
     const L = lights.map((l) => { _c.setHex(l.color); return { ...l, r: _c.r * l.power, g: _c.g * l.power, b: _c.b * l.power }; });
     let ar = 0, ag = 0, ab = 0, sr = 0, sg = 0, sb = 0;
     if (ambient) { _c.setHex(ambient[0]); ar = _c.r * ambient[1]; ag = _c.g * ambient[1]; ab = _c.b * ambient[1]; }
     if (sky) { _c.setHex(sky[0]); sr = _c.r * sky[1]; sg = _c.g * sky[1]; sb = _c.b * sky[1]; }
-    const P = this.pos, N = this.nor, O = this.light;
+    const P = this.pos, N = this.nor, O = (this.light = new Float32Array(this.n * 3)), G = this.glow;
     for (let i = 0, j = 0; i < this.n; i++, j += 3) {
+      if (G[i] > 0) continue;
       const up = N[j + 1] * 0.5 + 0.5;
       let r = ar + sr * up, g = ag + sg * up, b = ab + sb * up;
+      for (const l of SU) { const k = (N[j] * l[0] + N[j + 1] * l[1] + N[j + 2] * l[2] + wrap) / (1 + wrap); if (k > 0) { r += l[3] * k; g += l[4] * k; b += l[5] * k; } }
       for (const l of L) {
         const dx = l.x - P[j], dy = l.y - P[j + 1], dz = l.z - P[j + 2], d2 = dx * dx + dy * dy + dz * dz;
         if (d2 >= l.radius * l.radius) continue;
@@ -144,27 +183,14 @@ export class Batch {
   }
 
   private geometry(lit: boolean): THREE.BufferGeometry {
-    const g = new THREE.BufferGeometry(), n = this.n;
-    const col = new Float32Array(n * 3), light = new Float32Array(n * 3);
-    for (let i = 0, j = 0; i < n; i++, j += 3) {
-      const gl = this.glow[i];
-      let lr = gl, lg = gl, lb = gl;
-      if (gl <= 0) { if (this.baked) { lr = this.light[j]; lg = this.light[j + 1]; lb = this.light[j + 2]; } else lr = lg = lb = lit ? 0 : 1; }
-      if (lit) { col[j] = this.col[j]; col[j + 1] = this.col[j + 1]; col[j + 2] = this.col[j + 2]; light[j] = lr; light[j + 1] = lg; light[j + 2] = lb; }
-      else { col[j] = this.col[j] * lr; col[j + 1] = this.col[j + 1] * lg; col[j + 2] = this.col[j + 2] * lb; }
-    }
-    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.pos), 3));
-    g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(this.nor), 3));
-    g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(this.uv), 2));
-    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    if (lit) g.setAttribute('aLight', new THREE.BufferAttribute(light, 3));
-    if (this.hasAnim) {
-      g.setAttribute('aAnim', new THREE.BufferAttribute(new Float32Array(this.anim), 4));
-      g.setAttribute('aArm', new THREE.BufferAttribute(new Float32Array(this.arm), 3));
-    }
-    g.setIndex(n > 65535 ? new THREE.BufferAttribute(new Uint32Array(this.idx), 1) : new THREE.BufferAttribute(new Uint16Array(this.idx), 1));
+    const g = new THREE.BufferGeometry(), n = this.n, light = this.baked ? this.light : new Float32Array(n * 3).fill(lit ? 0 : 1), cut = (a: Float32Array, k: number) => new THREE.BufferAttribute(a.slice(0, n * k), k);
+    for (let i = 0; i < n; i++) { const k = this.glow[i]; if (k > 0) light[i * 3] = light[i * 3 + 1] = light[i * 3 + 2] = k; }
+    g.setAttribute('position', cut(this.pos, 3)); g.setAttribute('normal', cut(this.nor, 3)); g.setAttribute('uv', cut(this.uv, 2)); g.setAttribute('color', cut(this.col, 3));
+    g.setAttribute('aLight', new THREE.BufferAttribute(light, 3));
+    if (this.hasAnim) { g.setAttribute('aAnim', cut(this.anim, 4)); g.setAttribute('aArm', cut(this.arm, 4)); }
+    const I = this.idx.subarray(0, this.ni); g.setIndex(new THREE.BufferAttribute(n > 65535 ? I.slice() : new Uint16Array(I), 1));
     g.computeBoundingSphere(); g.computeBoundingBox();
-    this.pos = []; this.nor = []; this.uv = []; this.col = []; this.glow = []; this.light = []; this.anim = []; this.arm = []; this.idx = [];
+    this.pos = this.nor = this.uv = this.col = this.glow = this.light = this.anim = this.arm = new Float32Array(0); this.idx = new Uint32Array(0); this.n = this.ni = 0; this.cap = this.icap = 1;
     return g;
   }
 
@@ -181,47 +207,152 @@ export class Batch {
 }
 
 // ------------------------------------------------------------------------------------------------ materials
-/** Uniforms of animated crowds (see AddOpts.anim / arm). */
-export interface CrowdU { time: { value: number }; excite: { value: number }; arm: { value: number } }
-export const crowdU = (): CrowdU => ({ time: { value: 0 }, excite: { value: 0 }, arm: { value: 1 } });
+/** Uniforms of animated crowds (see AddOpts.anim / head / arm). look.x = where the heads look, jerk = some look at another x;
+ *  at = place and strength of a local excitement. */
+export interface CrowdU { time: { value: number }; excite: { value: number }; arm: { value: number }; look: { value: THREE.Vector3 }; at: { value: THREE.Vector2 } }
+export const crowdU = (): CrowdU => ({ time: { value: 0 }, excite: { value: 0 }, arm: { value: 1 }, look: { value: new THREE.Vector3() }, at: { value: new THREE.Vector2() } });
+/** x = where something hit the ground, y = strength, z = time */
+export interface ShakeU { value: THREE.Vector3 }
+/** conveyor belt: pieces with AddOpts.anim run along x and start again: x = start, y = length, z = way so far in metres */
+export interface BeltU { value: THREE.Vector3 }
 
-const CROWD_DECL = /* glsl */ `
-attribute vec4 aAnim; attribute vec3 aArm; uniform float uCrowdTime; uniform float uCrowdExcite; uniform float uCrowdArm;`;
-const CROWD_MOVE = /* glsl */ `
+const VERT_DECL = /* glsl */ `
+varying vec3 sbP; varying vec3 sbN; attribute vec3 aLight; varying vec3 sbL;
+#if defined(SB_CROWD) || defined(SB_BELT)
+attribute vec4 aAnim; attribute vec4 aArm;
+#endif
+#ifdef SB_CROWD
+uniform float uCrowdTime, uCrowdExcite, uCrowdArm; uniform vec3 uCrowdLook; uniform vec2 uCrowdAt;
+#endif
+#ifdef SB_SHAKE
+uniform vec3 uShake;
+#endif
+#ifdef SB_BELT
+uniform vec3 uBelt;
+#endif`;
+const VERT_MOVE = /* glsl */ `
+sbL = aLight; sbN = normalize(mat3(modelMatrix) * normal);
+#ifdef SB_CROWD
+if (aAnim.w > 0.0) {
+  float ph = fract(aAnim.w), amp = 1.0 + floor(aAnim.w), t = uCrowdTime;
+  vec3 q = transformed - aAnim.xyz;
+  float ex = clamp(uCrowdExcite + uCrowdAt.y * exp(-pow((aAnim.x - uCrowdAt.x) / 2.3, 2.0)), 0.0, 1.5);
+  if (aArm.y != 0.0) {
+    float burst = smoothstep(0.1, 0.6, sin(t * 0.5 + ph * 6.283)), wv = 0.5 + 0.5 * sin(t * (5.0 + ph * 3.0) + ph * 20.0);
+    float a = aArm.y * mix(burst * (0.5 + 0.5 * wv) * uCrowdArm, 0.75 + 0.35 * wv, min(ex, 1.0)), c = cos(a), n = sin(a);
+    vec2 r = q.xy - aArm.zw; q.xy = aArm.zw + vec2(r.x * c - r.y * n, r.x * n + r.y * c);
+  }
+  if (aArm.x > 0.0) {
+    float lx = mix(uCrowdLook.x, uCrowdLook.y, step(ph, 0.45) * uCrowdLook.z);
+    float w = aArm.x * (clamp(atan(lx - aAnim.x, 0.8 - aAnim.z), -1.1, 1.1) + 0.22 * sin(t * 0.37 + ph * 17.0) * (1.0 - min(ex, 1.0)));
+    float c = cos(w), n = sin(w); q.xz = vec2(q.x * c + q.z * n, q.z * c - q.x * n);
+  }
+  float hop = abs(sin(t * (5.5 + fract(ph * 5.3) * 2.5) + ph * 9.0)), sq = ex * (hop - 0.5) * 0.13;
+  q.y *= 1.0 + sq; q.xz *= 1.0 - sq * 0.5;
+  float sway = amp * 0.035 * sin(t * (0.9 + ph * 0.5) + ph * 14.0) * (1.0 + 1.2 * ex), c2 = cos(sway), s2 = sin(sway);
+  q.xy = vec2(q.x * c2 - q.y * s2, q.x * s2 + q.y * c2);
+  q.y += ex * hop * 0.2 + 0.006 * amp * sin(t * (1.6 + ph) + ph * 6.283);
+  transformed = aAnim.xyz + q;
+}
+#endif
+#ifdef SB_BELT
+transformed.x += mod(aAnim.x + uBelt.z - uBelt.x, uBelt.y) + uBelt.x - aAnim.x;
+#endif
+#ifdef SB_SHAKE
 {
-  float ph = aAnim.z, amp = aAnim.w, ct = uCrowdTime;
-  float idle = sin(ct * (1.6 + fract(ph * 3.7) * 1.4) + ph * 6.283);
-  float hop = abs(sin(ct * (6.0 + fract(ph * 5.3) * 3.0) + ph * 9.0));
-  float sway = amp * 0.05 * sin(ct * 1.3 + ph * 14.0) * (1.0 + 1.5 * uCrowdExcite);
-  vec2 rel = transformed.xy - aAnim.xy; float cs = cos(sway), sn = sin(sway);
-  transformed.xy = aAnim.xy + vec2(rel.x * cs - rel.y * sn, rel.x * sn + rel.y * cs);
-  transformed.y += amp * (0.015 * idle + uCrowdExcite * hop * 0.3);
-  float burst = smoothstep(-0.3, 0.3, sin(ct * 0.45 + ph * 6.283));
-  float wave = abs(sin(ct * (3.4 + fract(ph * 2.1) * 2.6) + ph * 5.0));
-  transformed += aArm * mix(wave * wave * burst * uCrowdArm, hop, min(uCrowdExcite, 1.0));
-}`;
+  float f = uShake.y * exp(-pow((transformed.x - uShake.x) / 2.2, 2.0)) * smoothstep(0.02, 0.6, transformed.y) * smoothstep(-8.0, -1.5, transformed.z);
+  transformed.y += abs(sin(uShake.z * 27.0 + transformed.x * 2.0)) * 0.07 * f; transformed.x += sin(uShake.z * 43.0 + transformed.z * 3.0) * 0.022 * f;
+}
+#endif
+sbP = (modelMatrix * vec4(transformed, 1.0)).xyz;`;
+const FRAG_DECL = /* glsl */ `
+varying vec3 sbP; varying vec3 sbN; varying vec3 sbL;
+uniform sampler2D tNoise; uniform vec2 uNoise; uniform vec4 uSnow; uniform vec4 uRim; uniform float uGlitter; uniform vec2 uBump; uniform vec3 uSnowCol;
+float sbHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }`;
+const FRAG_COLOR = /* glsl */ `
+#ifdef SB_NOISE
+{
+  vec3 a = abs(sbN); vec2 uv = (a.y > 0.62 ? sbP.xz : (a.x > a.z ? sbP.zy : sbP.xy)) * uNoise.x;
+  float n = texture2D(tNoise, uv).r * 0.6 + texture2D(tNoise, uv * 0.21 + 0.37).r * 0.8 + texture2D(tNoise, uv * vec2(0.5, 1.9)).g * 0.6 - 1.0;
+  diffuseColor.rgb *= max(0.0, 1.0 + n * uNoise.y);
+#ifdef SB_SNOW
+  float sn = smoothstep(uSnow.x, uSnow.x + uSnow.y, sbN.y + n * uSnow.z) * uSnow.w;
+  diffuseColor.rgb = mix(diffuseColor.rgb, uSnowCol * (1.0 + n * 0.12), sn);
+#endif
+}
+#endif
+#ifdef SB_MUL
+diffuseColor.rgb *= sbL;
+#endif
+#ifdef SB_RIM
+{
+  vec3 v = normalize(cameraPosition - sbP); float f = pow(1.0 - clamp(dot(normalize(sbN), v), 0.0, 1.0), uRim.w) * (0.3 + 0.7 * clamp(sbN.y + 0.45, 0.0, 1.0));
+#ifdef SB_MUL
+  diffuseColor.rgb += uRim.rgb * f;
+#else
+  totalEmissiveRadiance += uRim.rgb * f;
+#endif
+}
+#endif`;
+const FRAG_NORMAL = /* glsl */ `
+#ifdef SB_BUMP
+{
+  vec2 b = sbP.xz * uBump.x; float e = 0.011, h = texture2D(tNoise, b).r;
+  normal = normalize(normal + (viewMatrix * vec4(h - texture2D(tNoise, b + vec2(e, 0.0)).r, 0.0, h - texture2D(tNoise, b + vec2(0.0, e)).r, 0.0)).xyz * uBump.y);
+}
+#endif`;
+const FRAG_EMIT = /* glsl */ `
+#ifndef SB_MUL
+totalEmissiveRadiance += diffuseColor.rgb * sbL;
+#endif
+#ifdef SB_GLITTER
+{
+  vec2 g = sbP.xz * 46.0, c = floor(g); float h = sbHash(c), d = length(cameraPosition - sbP);
+  float tw = fract(h * 57.3 + dot(normalize(cameraPosition - sbP), vec3(19.7, 11.1, 13.3)));
+  totalEmissiveRadiance += (0.15 + sbL + diffuseColor.rgb) * uGlitter * step(0.972, h) * smoothstep(0.42, 0.05, length(fract(g) - 0.5)) * smoothstep(0.72, 1.0, tw) * smoothstep(13.0, 4.0, d);
+}
+#endif`;
 
-function patch(m: THREE.Material, light: boolean, crowd?: CrowdU): void {
-  m.onBeforeCompile = (s) => {
-    if (crowd) {
-      s.uniforms.uCrowdTime = crowd.time; s.uniforms.uCrowdExcite = crowd.excite; s.uniforms.uCrowdArm = crowd.arm;
-      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>${CROWD_DECL}`)
-        .replace('#include <begin_vertex>', `#include <begin_vertex>${CROWD_MOVE}`);
-    }
-    if (light) {
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aLight; varying vec3 vLight;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLight = aLight;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLight;')
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vLight;');
-    }
+/** What every stage surface can do in addition to three's materials. */
+export interface SurfaceOpts {
+  crowd?: CrowdU; shake?: ShakeU; belt?: BeltU;
+  /** noiseTex() of kit.ts; breaks up flat colours: repeats per metre and strength */
+  noise?: THREE.Texture; noiseScale?: number; noiseAmount?: number;
+  /** snow (or frost, dust) on everything that looks up, 0..1; needs noise */
+  snow?: number; snowColor?: number; snowFrom?: number;
+  /** coloured light on the edges, colour, strength and how narrow it is */
+  rim?: number; rimPower?: number; rimNarrow?: number;
+  /** sparkling crystals, for floors */
+  glitter?: number;
+  /** bumps from the noise texture, for floors: repeats per metre and strength */
+  bump?: [number, number];
+}
+function patch(m: THREE.Material, o: SurfaceOpts, mul: boolean): void {
+  const d = { ...((m as THREE.MeshStandardMaterial).defines ?? {}) } as Record<string, string>;
+  if (mul) d.SB_MUL = ''; if (o.crowd) d.SB_CROWD = ''; if (o.shake) d.SB_SHAKE = ''; if (o.belt) d.SB_BELT = '';
+  if (o.noise) { d.SB_NOISE = ''; if (o.snow) d.SB_SNOW = ''; if (o.bump && !mul) d.SB_BUMP = ''; (m as unknown as { sbNoise: THREE.Texture }).sbNoise = o.noise; }
+  if (o.rim !== undefined) d.SB_RIM = ''; if (o.glitter && !mul) d.SB_GLITTER = '';
+  (m as THREE.MeshStandardMaterial).defines = d;
+  const rim = new THREE.Color(o.rim ?? 0).multiplyScalar(o.rimPower ?? 0.5), u: Record<string, THREE.IUniform> = {
+    tNoise: { value: o.noise ?? null }, uNoise: { value: new THREE.Vector2(o.noiseScale ?? 0.6, o.noiseAmount ?? 0.35) },
+    uSnow: { value: new THREE.Vector4(o.snowFrom ?? 0.5, 0.22, 0.45, o.snow ?? 0) }, uSnowCol: { value: new THREE.Color(o.snowColor ?? 0xb9cdf2) },
+    uRim: { value: new THREE.Vector4(rim.r, rim.g, rim.b, o.rimNarrow ?? 3) }, uGlitter: { value: o.glitter ?? 0 }, uBump: { value: new THREE.Vector2(...(o.bump ?? [0.5, 1])) },
   };
-  m.customProgramCacheKey = () => `stageb${light ? 'L' : ''}${crowd ? 'C' : ''}`;
+  if (o.crowd) { u.uCrowdTime = o.crowd.time; u.uCrowdExcite = o.crowd.excite; u.uCrowdArm = o.crowd.arm; u.uCrowdLook = o.crowd.look; u.uCrowdAt = o.crowd.at; }
+  if (o.shake) u.uShake = o.shake; if (o.belt) u.uBelt = o.belt;
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, u);
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>${VERT_DECL}`).replace('#include <begin_vertex>', `#include <begin_vertex>${VERT_MOVE}`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>${FRAG_DECL}`).replace('#include <color_fragment>', `#include <color_fragment>${FRAG_COLOR}`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>${FRAG_NORMAL}`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>${FRAG_EMIT}`);
+  };
+  m.customProgramCacheKey = () => 'stage-b';
 }
 
-export interface LitOpts {
-  rough?: number; metal?: number; map?: THREE.Texture | null; roughnessMap?: THREE.Texture | null; normalMap?: THREE.Texture | null;
+export interface LitOpts extends SurfaceOpts {
+  rough?: number; metal?: number; map?: THREE.Texture | null; roughnessMap?: THREE.Texture | null; normalMap?: THREE.Texture | null; normalScale?: number;
   /** strength of the reflections of the environment map */
-  env?: number; side?: THREE.Side; crowd?: CrowdU; color?: number; flat?: boolean; alphaTest?: number; transparent?: boolean; opacity?: number;
+  env?: number; side?: THREE.Side; color?: number; flat?: boolean; alphaTest?: number; transparent?: boolean; opacity?: number;
 }
 /** Standard material with vertex colours and the baked light attribute of Batch.lit(). */
 export function litMat(o: LitOpts = {}): THREE.MeshStandardMaterial {
@@ -231,12 +362,12 @@ export function litMat(o: LitOpts = {}): THREE.MeshStandardMaterial {
   });
   if (o.map) m.map = o.map;
   if (o.roughnessMap) m.roughnessMap = o.roughnessMap;
-  if (o.normalMap) m.normalMap = o.normalMap;
-  patch(m, true, o.crowd);
+  if (o.normalMap) { m.normalMap = o.normalMap; m.normalScale.setScalar(o.normalScale ?? 1); }
+  patch(m, o, false);
   return m;
 }
-export interface UnlitOpts { map?: THREE.Texture | null; additive?: boolean; side?: THREE.Side; crowd?: CrowdU; fog?: boolean; transparent?: boolean; opacity?: number; alphaTest?: number; color?: number }
-/** Unlit material with vertex colours (which may be above 1 and then bloom). */
+export interface UnlitOpts extends SurfaceOpts { map?: THREE.Texture | null; additive?: boolean; side?: THREE.Side; fog?: boolean; transparent?: boolean; opacity?: number; alphaTest?: number; color?: number }
+/** Unlit material: vertex colour x baked light (which may be above 1 and then bloom). */
 export function unlitMat(o: UnlitOpts = {}): THREE.MeshBasicMaterial {
   const m = new THREE.MeshBasicMaterial({
     color: o.color ?? 0xffffff, vertexColors: true, side: o.side ?? THREE.FrontSide, fog: o.fog ?? !o.additive, transparent: o.transparent ?? !!o.additive,
@@ -244,7 +375,7 @@ export function unlitMat(o: UnlitOpts = {}): THREE.MeshBasicMaterial {
   });
   if (o.map) m.map = o.map;
   if (o.additive) { m.blending = THREE.AdditiveBlending; m.depthWrite = false; }
-  if (o.crowd) patch(m, false, o.crowd);
+  patch(m, o, true);
   return m;
 }
 
@@ -260,13 +391,19 @@ export function keyLight(parent: THREE.Object3D, color: number, intensity: numbe
 }
 
 // ------------------------------------------------------------------------------------------------ textures
-export const FONT = 'Impact, "Arial Narrow", "Nimbus Sans Narrow", "Liberation Sans Narrow", "DejaVu Sans Condensed", sans-serif';
-export const HAND = '"Comic Sans MS", "Chalkboard SE", "Comic Neue", "Segoe Print", "Bradley Hand", cursive';
+/** headlines (Anton), small print (Barlow Condensed, weight 800) and handwriting; the files are part of the game */
+export const FONT = 'Anton, Impact, "Arial Narrow", "Liberation Sans Narrow", sans-serif';
+export const BODY = '"Barlow Condensed", "Arial Narrow", "Liberation Sans Narrow", sans-serif';
+export const HAND = '"Sedgwick Ave Display", "Comic Sans MS", "Segoe Print", cursive';
+let fontsLoaded = false;
+const FACES = ['400 20px Anton', '800 20px "Barlow Condensed"', '400 20px "Sedgwick Ave Display"'];
+/** resolves when the signs can be written with the right fonts */
+export const fonts: Promise<unknown> = typeof document !== 'undefined' && document.fonts ? Promise.all(FACES.map((f) => document.fonts.load(f))).then(() => { fontsLoaded = true; }, () => { fontsLoaded = true; }) : Promise.resolve();
 
 export interface TextOpts { color?: string; align?: CanvasTextAlign; font?: string; weight?: string; stroke?: string; strokeW?: number; rot?: number; italic?: boolean; spacing?: number }
 /** One line of text that shrinks until it fits maxW. (x, y) is the anchor: centre (or left / right) and vertical middle. */
 export function text(g: CanvasRenderingContext2D, s: string, x: number, y: number, maxW: number, px: number, o: TextOpts = {}): void {
-  const font = o.font ?? FONT, pre = `${o.italic ? 'italic ' : ''}${o.weight ?? 'bold'} `;
+  const font = o.font ?? FONT, pre = `${o.italic ? 'italic ' : ''}${o.weight ?? (font === BODY ? '800' : '400')} `;
   g.save();
   g.translate(x, y); if (o.rot) g.rotate(o.rot);
   g.textAlign = o.align ?? 'center'; g.textBaseline = 'middle';
@@ -288,24 +425,25 @@ export function textBlock(g: CanvasRenderingContext2D, lines: string[], x: numbe
     cy += lh;
   });
 }
-/** Dirt, scratches and darker edges so that a sign does not look freshly printed. */
-export function grime(g: CanvasRenderingContext2D, w: number, h: number, rnd: () => number, amount = 1): void {
-  g.save();
-  for (let i = 0; i < 26 * amount; i++) {
-    const x = rnd() * w, y = rnd() * h, r = (0.03 + rnd() * 0.12) * Math.max(w, h);
-    const gr = g.createRadialGradient(x, y, 0, x, y, r);
-    const dark = rnd() < 0.7;
-    gr.addColorStop(0, dark ? `rgba(20,14,10,${0.10 * amount})` : `rgba(255,250,235,${0.07 * amount})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
+let DIRT: HTMLCanvasElement | null = null;
+/** 320 x 320 pixels of transparent dirt and scratches; painted once, signs take random pieces of it */
+function dirt(rnd: () => number): HTMLCanvasElement {
+  if (DIRT) return DIRT;
+  const n = 320, [c, g] = canvas(n, n);
+  for (let i = 0; i < 70; i++) {
+    const x = rnd() * n, y = rnd() * n, r = 10 + rnd() * 34, q = rnd() < 0.7, gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, q ? 'rgba(20,14,10,0.13)' : 'rgba(255,250,235,0.09)'); gr.addColorStop(1, q ? 'rgba(20,14,10,0)' : 'rgba(255,250,235,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
   }
   g.lineWidth = 1;
-  for (let i = 0; i < 18 * amount; i++) {
-    g.strokeStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.16)';
-    const x = rnd() * w, y = rnd() * h, a = rnd() * 6.28, l = (0.05 + rnd() * 0.2) * w;
-    g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
-  }
+  for (let i = 0; i < 60; i++) { g.strokeStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.13)' : 'rgba(0,0,0,0.17)'; const x = rnd() * n, y = rnd() * n, a = rnd() * 6.28, l = 8 + rnd() * 46; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
+  return (DIRT = c);
+}
+/** Dirt, scratches and darker edges so that a sign does not look freshly printed. */
+export function grime(g: CanvasRenderingContext2D, w: number, h: number, rnd: () => number, amount = 1): void {
+  g.save(); g.globalAlpha = Math.min(1, amount);
+  const k = Math.min(1, 300 / Math.max(w, h)); g.drawImage(dirt(rnd), rnd() * (320 - w * k), rnd() * (320 - h * k), w * k, h * k, 0, 0, w, h);
   const e = g.createLinearGradient(0, 0, 0, h);
-  e.addColorStop(0, `rgba(0,0,0,${0.10 * amount})`); e.addColorStop(0.15, 'rgba(0,0,0,0)'); e.addColorStop(0.8, 'rgba(0,0,0,0)'); e.addColorStop(1, `rgba(0,0,0,${0.22 * amount})`);
+  e.addColorStop(0, 'rgba(0,0,0,0.10)'); e.addColorStop(0.15, 'rgba(0,0,0,0)'); e.addColorStop(0.8, 'rgba(0,0,0,0)'); e.addColorStop(1, 'rgba(0,0,0,0.22)');
   g.fillStyle = e; g.fillRect(0, 0, w, h);
   g.restore();
 }
@@ -330,27 +468,30 @@ export interface Slot { u0: number; v0: number; u1: number; v1: number; aspect: 
 /** One texture for all signs, posters and labels of a stage. */
 export class Atlas {
   readonly canvas: HTMLCanvasElement; readonly g: CanvasRenderingContext2D; readonly tex: THREE.CanvasTexture;
-  private x = 2; private y = 2; private rowH = 0; readonly size: number;
+  private x = 2; private y = 2; private rowH = 0; readonly size: number; private again: (() => void)[] = [];
   constructor(size = 1024) {
     this.size = size;
     [this.canvas, this.g] = canvas(size, size);
     this.tex = tex(this.canvas);
+    // the very first stage can be built before the fonts are there: then write everything once more
+    if (!fontsLoaded) { let gone = false; this.tex.addEventListener('dispose', () => { gone = true; }); void fonts.then(() => { if (!gone) { for (const f of this.again) f(); this.tex.needsUpdate = true; } this.again = []; }); }
   }
   /** Reserve w x h pixels and draw into them (origin top left of the slot, clipped). */
   slot(w: number, h: number, draw: (g: CanvasRenderingContext2D, w: number, h: number) => void): Slot {
     if (this.x + w + 2 > this.size) { this.x = 2; this.y += this.rowH + 4; this.rowH = 0; }
     if (this.y + h + 2 > this.size) throw new Error(`atlas full (${w}x${h})`);
     const g = this.g, x = this.x, y = this.y;
-    g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y);
-    draw(g, w, h);
-    g.restore();
-    // bleed the border by one pixel against mip-map seams
-    g.drawImage(this.canvas, x, y, w, 1, x, y - 1, w, 1); g.drawImage(this.canvas, x, y + h - 1, w, 1, x, y + h, w, 1);
-    g.drawImage(this.canvas, x, y - 1, 1, h + 2, x - 1, y - 1, 1, h + 2); g.drawImage(this.canvas, x + w - 1, y - 1, 1, h + 2, x + w, y - 1, 1, h + 2);
+    const paint = () => {
+      g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.clearRect(x, y, w, h); g.translate(x, y);
+      draw(g, w, h);
+      g.restore();
+    };
+    paint(); if (!fontsLoaded) this.again.push(paint);
     this.x += w + 4; this.rowH = Math.max(this.rowH, h);
     this.tex.needsUpdate = true;
     const s = this.size;
-    return { u0: x / s, v0: 1 - (y + h) / s, u1: (x + w) / s, v1: 1 - y / s, aspect: w / h };
+    const e = 1.2; // stay a little inside, so that the neighbours do not shine through
+    return { u0: (x + e) / s, v0: 1 - (y + h - e) / s, u1: (x + w - e) / s, v1: 1 - (y + e) / s, aspect: w / h };
   }
   /** Plane in the xy plane (facing +z) that shows a slot. Height follows the aspect ratio when omitted. */
   quad(s: Slot, width: number, height = width / s.aspect, sw = 1, sh = 1): THREE.PlaneGeometry {
