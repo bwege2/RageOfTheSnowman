@@ -31,15 +31,15 @@ interface LightStats {
 }
 export const LIGHT: Record<ArmId, LightStats> = {
   twig: { f: [4, 3, 8], dmg: 300, reach: 0.98, adv: [4, -1], names: ['Twig Jab', 'Shin Poke', 'Air Twig'] },
-  bat: { f: [6, 3, 10], dmg: 380, reach: 1.22, adv: [3, -2], sfx: 'hit_bat', names: ['Bunt', 'Low Bunt', 'Pop Fly'] },
+  bat: { f: [6, 3, 9], dmg: 390, reach: 1.22, adv: [3, -2], sfx: 'hit_bat', names: ['Bunt', 'Low Bunt', 'Pop Fly'] },
   chainsaw: { f: [7, 4, 11], dmg: 210, reach: 1.2, adv: [3, -1], fx: 'hit_saw', sfx: 'hit_saw', two: true, hit: { chip: 35, guard: 110 }, names: ['Small Trim', 'Edge Trim', 'Hedge Trim'] },
   sword: { f: [6, 2, 12], dmg: 340, reach: 1.42, adv: [2, -4], dis: 0.34, fx: 'hit_slash', sfx: 'hit_slice', whoosh: 'whoosh_blade', names: ['Paper Cut', 'Ankle Cut', 'Air Cut'] },
-  pan: { f: [6, 3, 10], dmg: 420, reach: 1.06, adv: [5, -1], fx: 'hit_bonk', sfx: 'hit_bonk', names: ['Bonk', 'Low Bonk', 'Sky Bonk'] },
-  fish: { f: [5, 3, 8], dmg: 240, reach: 1.1, adv: [5, 1], fx: 'hit_slap', sfx: 'hit_slap', names: ['Slap', 'Low Slap', 'Flying Fish'] },
+  pan: { f: [6, 3, 9], dmg: 440, reach: 1.06, adv: [5, -1], fx: 'hit_bonk', sfx: 'hit_bonk', names: ['Bonk', 'Low Bonk', 'Sky Bonk'] },
+  fish: { f: [5, 3, 9], dmg: 240, reach: 1.06, adv: [4, 0], fx: 'hit_slap', sfx: 'hit_slap', names: ['Slap', 'Low Slap', 'Flying Fish'] },
   cane: { f: [6, 3, 11], dmg: 320, reach: 1.3, adv: [3, -3], hit: { push: [0.12, 0.34] }, names: ['Candy Poke', 'Candy Hook', 'Candy Drop'] },
   tree: { f: [9, 4, 14], dmg: 560, reach: 1.68, adv: [2, -6], dis: 0.42, fx: 'hit_prickle', sfx: 'hit_tree', whoosh: 'whoosh_heavy', names: ['Needle Poke', 'Trunk Poke', 'Falling Tree'] },
   glove: { f: [7, 3, 15], dmg: 330, reach: 1.92, adv: [0, -6], dis: 0.62, sfx: 'hit_boing', names: ['Long Jab', 'Long Low', 'Long Drop'] },
-  chicken: { f: [4, 3, 7], dmg: 90, reach: 0.96, adv: [5, 1], fx: 'hit_squeak', sfx: 'hit_squeak', hit: { rageMul: 5 }, names: ['Squeak', 'Low Squeak', 'Air Squeak'] },
+  chicken: { f: [4, 3, 8], dmg: 100, reach: 0.96, adv: [4, 0], fx: 'hit_squeak', sfx: 'hit_squeak', hit: { rageMul: 3.8 }, names: ['Squeak', 'Low Squeak', 'Air Squeak'] },
 };
 
 export function leftMoves(id: ArmId): Partial<Record<Slot, Move>> {
@@ -112,7 +112,7 @@ function chainsaw(): Set {
   });
   return {
     names: ['Rev Slash', 'Pull Cord', 'Tree Feller', 'Falling Saw'],
-    st: { f: [11, 9, 18], whoosh: null, cues: [{ f: 3, sfx: 'saw_rev' }], hits: [11, 14, 17].map((f, i) => ({ at: [f, f + 2], box: [0.2, 0.8, 1.5, 1.42], dmg: 310, str: i === 2 ? 3 : 2, stop: i === 2 ? 10 : 5, ...(i === 2 ? { adv: [3, -2] } : { stun: [15, 13], push: [0.05, 0.08] }), jug: [1, 0, 1], ...saw } as H)) },
+    st: { f: [11, 9, 18], whoosh: null, cues: [{ f: 3, sfx: 'saw_rev' }], hits: [11, 14, 17].map((f, i) => ({ at: [f, f + 2], box: [0.2, 0.8, 1.5, 1.42], dmg: 330, str: i === 2 ? 3 : 2, stop: i === 2 ? 10 : 5, ...(i === 2 ? { adv: [3, -2] } : { stun: [15, 13], push: [0.05, 0.08] }), jug: [1, 0, 1], ...saw } as H)) },
     cr: { f: [11, 6, 24], inv: [[6, 12, 'air']], whoosh: null, cues: [{ f: 4, sfx: 'saw_rev' }], hits: [{ at: [11, 12], box: [0.05, 0.4, 1.05, 1.5], dmg: 350, str: 2, stun: [18, 14], push: [0, 0.05], stop: 5, ...saw }, { at: [14, 16], box: [0.05, 0.8, 1.05, 2.2], dmg: 550, str: 3, adv: [0, -13], launch: [0.014, 0.182], jug: [1, 1, 1], ...saw }] },
     fw: { f: [24, 4, 19], motion: [[10, 24, 0.5]], whoosh: null, cues: [{ f: 6, sfx: 'saw_rev' }], hit: { box: [0.1, 0.2, 1.48, 1.9], dmg: 1000, str: 3, level: 'over', adv: [4, -4], ...saw, pc: { launch: [0.03, 0.1], effect: 'groundbounce' } } },
     air: { f: [9, 8, 15], whoosh: null, cues: [{ f: 2, sfx: 'saw_rev' }], hits: [{ at: [9, 12], box: [0.05, -0.1, 1.15, 0.95], dmg: 420, str: 2, stun: [17, 13], ...saw }, { at: [13, 16], box: [0.05, -0.1, 1.15, 0.95], dmg: 420, str: 3, ...saw }] },
@@ -123,13 +123,13 @@ function sword(): Set {
   const ice = { fx: 'hit_slash', sfx: 'hit_slice' } as const;
   const sp = move('spF', 'r.sword.sp', 'Delayed Cut', {
     f: [19, 3, 25], script: 'pass', motion: [[9, 16, 2.6]], part: 'armR', cancel: SP, whoosh: 'whoosh_blade', dis: 2,
-    hit: { box: [-2.5, 0.4, 0.85, 1.6], dmg: 1300, str: 4, adv: [0, -14], launch: [-0.01, 0.12], kd: 'soft', stop: 16, jug: [1, 1, 3], ...ice }, info: 'Dashes through the enemy. The cut notices later',
+    hit: { box: [-2.5, 0.4, 0.85, 1.6], dmg: 1200, str: 4, adv: [0, -14], launch: [-0.01, 0.12], kd: 'soft', stop: 16, jug: [1, 1, 3], ...ice }, info: 'Dashes through the enemy. The cut notices later',
   });
   return {
     names: ['Long Cut', 'Rising Icicle', 'Step Thrust', 'Hailstorm'],
-    st: { f: [11, 3, 21], dis: 0.36, whoosh: 'whoosh_blade', hit: { box: [0.35, 0.85, 1.95, 1.4], dmg: 850, str: 3, adv: [0, -7], tip: { from: 1.55, dmg: 250 }, ...ice } },
-    cr: { f: [9, 5, 25], inv: [[6, 11, 'air']], dis: 0.36, whoosh: 'whoosh_blade', hit: { box: [0.1, 0.8, 1.2, 2.5], dmg: 850, str: 3, adv: [0, -14], launch: [0.018, 0.186], jug: [1, 1, 1], ...ice } },
-    fw: { f: [15, 3, 21], dis: 0.36, motion: [[5, 15, 0.5]], whoosh: 'whoosh_blade', hit: { box: [0.3, 0.9, 2.0, 1.3], dmg: 900, str: 3, adv: [1, -6], chip: 70, ...ice, sfx: 'hit_stab', tip: { from: 1.6, dmg: 200 } } },
+    st: { f: [11, 3, 22], dis: 0.36, whoosh: 'whoosh_blade', hit: { box: [0.35, 0.85, 1.88, 1.4], dmg: 720, str: 3, adv: [0, -9], tip: { from: 1.55, dmg: 200 }, ...ice } },
+    cr: { f: [10, 5, 25], inv: [[6, 11, 'air']], dis: 0.36, whoosh: 'whoosh_blade', hit: { box: [0.1, 0.8, 1.2, 2.5], dmg: 800, str: 3, adv: [0, -14], launch: [0.018, 0.186], jug: [1, 1, 1], ...ice } },
+    fw: { f: [16, 3, 22], dis: 0.36, motion: [[5, 16, 0.5]], whoosh: 'whoosh_blade', hit: { box: [0.3, 0.9, 1.9, 1.3], dmg: 760, str: 3, adv: [0, -8], chip: 60, ...ice, sfx: 'hit_stab', tip: { from: 1.52, dmg: 170 } } },
     air: { f: [9, 4, 16], dis: 0.3, whoosh: 'whoosh_blade', hit: { box: [0.1, -0.2, 1.45, 1.0], dmg: 850, str: 3, ...ice } },
     sp: [sp, od(sp, 'spF+', 'Very Delayed Cut', { motion: [[6, 13, 3.6]], inv: [[1, 16, 'proj']] }, (h) => ({ ...h, from: 16, to: 18, box: [-3.5, 0.4, 0.85, 1.6], dmg: 1650, launch: [-0.005, 0.15], effect: 'freeze' }))],
   };
@@ -173,12 +173,12 @@ function cane(): Set {
     id: 'r.cane.sp', name, slot, stance: 'stand', part: 'armR', total: 54, hits: [], grab: { from, to: from + 2, range, dmg, id: 'cane' }, hurt: [[from - 2, from + 12, [0.1, 1.0, range - 0.5, 1.35]]],
     cues: [{ f: from - 3, sfx: 'cane_hook' }, { f: from - 4, voice: 'effort_heavy' }], info: 'Ranged grab: cannot be blocked, can be ducked and jumped', script: 'hookhigh',
   });
-  const sp = grab('spF', 'Come Here, Sweetie', 2.15, 1400, 19);
+  const sp = grab('spF', 'Come Here, Sweetie', 2.15, 1250, 19);
   return {
     names: ['Hook Swing', 'Sweet Lift', 'Sharp End', 'Candy Crush'],
-    st: { f: [11, 3, 21], dis: 0.3, hit: { box: [0.25, 0.9, 1.7, 1.4], dmg: 820, str: 3, adv: [4, -5], effect: 'pull' } },
+    st: { f: [11, 3, 21], dis: 0.3, hit: { box: [0.25, 0.9, 1.7, 1.4], dmg: 760, str: 3, adv: [3, -6], effect: 'pull' } },
     cr: { f: [10, 4, 24], inv: [[5, 11, 'air']], dis: 0.25, hit: { box: [0.05, 0.6, 1.15, 2.25], dmg: 800, str: 3, adv: [0, -12], launch: [-0.012, 0.19], jug: [1, 1, 1] } },
-    fw: { f: [14, 3, 21], dis: 0.34, motion: [[6, 14, 0.35]], hit: { box: [0.3, 0.85, 1.75, 1.25], dmg: 900, str: 3, adv: [0, -7], sfx: 'hit_stab', chip: 60 } },
+    fw: { f: [14, 3, 21], dis: 0.34, motion: [[6, 14, 0.35]], hit: { box: [0.3, 0.85, 1.75, 1.25], dmg: 830, str: 3, adv: [0, -8], sfx: 'hit_stab', chip: 50 } },
     air: { f: [10, 5, 15], dis: 0.25, hit: { box: [0.05, -0.1, 1.3, 1.0], dmg: 850, str: 3 } },
     sp: [sp, { ...grab('spF+', 'Come HERE, Sweetie!', 3.2, 1800, 15), id: 'r.cane.sp+', clip: 'r.cane.sp', cost: { frost: 2000 } }],
   };
@@ -191,7 +191,7 @@ function tree(): Set {
   });
   return {
     names: ['Timber!', 'Tree Topper', 'Tree-buchet', 'Falling Forest'],
-    st: { f: [17, 4, 26], dis: 0.5, armor: [7, 18, 1], whoosh: 'whoosh_huge', hit: { box: [0.2, 0.6, 2.25, 1.6], dmg: 1300, str: 4, adv: [0, -9], launch: [0.08, 0.1], kd: 'soft', word: 'TIMBER!', ...t } },
+    st: { f: [17, 4, 26], dis: 0.5, armor: [7, 18, 1], whoosh: 'whoosh_huge', hit: { box: [0.2, 0.6, 2.25, 1.6], dmg: 1230, str: 4, adv: [0, -10], launch: [0.08, 0.1], kd: 'soft', word: 'TIMBER!', ...t } },
     cr: { f: [14, 5, 28], dis: 0.45, inv: [[8, 15, 'air']], whoosh: 'whoosh_huge', hit: { box: [0.05, 0.6, 1.5, 2.7], dmg: 1150, str: 3, adv: [0, -14], launch: [0.026, 0.2], jug: [1, 1, 1], ...t } },
     fw: { f: [30, 4, 27], dis: 0.5, armor: [10, 30, 1], motion: [[14, 30, 0.6]], whoosh: 'whoosh_huge', hit: { box: [0.2, 0.0, 2.1, 2.2], dmg: 1550, str: 4, level: 'over', adv: [0, -6], launch: [0.035, 0.1], effect: 'groundbounce', kd: 'hard', guard: 900, word: 'CRUNCH!', ...t } },
     air: { f: [13, 6, 18], dis: 0.4, whoosh: 'whoosh_huge', hit: { box: [0.0, -0.3, 1.6, 1.1], dmg: 1150, str: 3, ...t } },
@@ -203,9 +203,9 @@ function glove(): Set {
   const sp = move('spF', 'r.glove.sp', 'Extendo-Knuckle', { f: [15, 4, 34], part: 'armR', cancel: SP, dis: 1.4, hit: { box: [0.3, 0.92, 4.1, 1.32], dmg: 1000, str: 4, adv: [0, -12], launch: [0.11, 0.09], jug: [1, 1, 3], word: 'BOING!', ...g }, info: 'Reaches across half the arena. Do not miss' });
   return {
     names: ['Spring Punch', 'Jack in the Box', 'From Above', 'Drop Punch'],
-    st: { f: [13, 4, 25], dis: 0.8, hit: { box: [0.3, 0.92, 2.55, 1.32], dmg: 850, str: 3, adv: [-1, -8], push: [1.2, 1.2], ...g } },
+    st: { f: [12, 4, 24], dis: 0.8, hit: { box: [0.3, 0.92, 2.55, 1.32], dmg: 870, str: 3, adv: [0, -7], push: [1.2, 1.2], ...g } },
     cr: { f: [11, 4, 25], dis: 0.6, inv: [[7, 12, 'air']], hit: { box: [0.05, 0.8, 1.05, 2.7], dmg: 800, str: 3, adv: [0, -13], launch: [0.02, 0.2], jug: [1, 1, 1], ...g } },
-    fw: { f: [18, 3, 24], dis: 0.6, hit: { box: [0.7, 0.3, 1.9, 2.0], dmg: 900, str: 3, level: 'over', adv: [2, -6], pc: { effect: 'crumple' }, ...g } },
+    fw: { f: [18, 3, 22], dis: 0.6, hit: { box: [0.7, 0.3, 1.9, 2.0], dmg: 940, str: 3, level: 'over', adv: [2, -6], pc: { effect: 'crumple' }, ...g } },
     air: { f: [10, 5, 16], dis: 0.6, hit: { box: [0.1, -0.4, 1.7, 0.7], dmg: 750, str: 3, ...g } },
     sp: [sp, od(sp, 'spF+', 'Extendo-Maximum', { inv: [[1, 14, 'proj']] }, (h) => ({ ...h, box: [0.3, 0.6, 6.4, 1.5], dmg: 1350, effect: 'wallbounce', launch: [0.14, 0.1] }))],
   };
@@ -213,14 +213,14 @@ function glove(): Set {
 function chicken(): Set {
   const q = { fx: 'hit_squeak', sfx: 'hit_squeak', rageMul: 7 } as const;
   const throwIt = (dmg: number, hits: number): ProjDef => ({ id: 'chicken', model: 'none', kind: 'boomerang', x: 0.8, y: 1.1, vx: 0.15, g: 0.0042, w: 0.2, h: 0.2, life: 90, hits, gap: 12, hp: 2, hit: { dmg, level: 'mid', str: 2, stun: [20, 15], push: [0.3, 0.4], jug: [1, 0, 3], ...q } });
-  const sp = move('spF', 'r.chicken.sp', 'Boomerang of Shame', { f: [14, 1, 26], part: 'armR', cancel: SP, proj: [[14, throwIt(120, 3)]], cues: [{ f: 10, sfx: 'whoosh_heavy' }, { f: 12, sfx: 'hit_squeak' }], info: 'It comes back. The shame stays' });
+  const sp = move('spF', 'r.chicken.sp', 'Boomerang of Shame', { f: [14, 1, 26], part: 'armR', cancel: SP, proj: [[14, throwIt(190, 3)]], cues: [{ f: 10, sfx: 'whoosh_heavy' }, { f: 12, sfx: 'hit_squeak' }], info: 'It comes back. The shame stays' });
   return {
     names: ['Insult', 'Poultry in Motion', 'Chicken Dance', 'Free-Range Drop'],
-    st: { f: [8, 3, 14], hit: { box: [0.15, 0.95, 1.15, 1.45], dmg: 220, str: 3, adv: [6, 0], stop: 9, ...q } },
-    cr: { f: [8, 4, 19], inv: [[4, 9, 'air']], hit: { box: [0.05, 0.75, 0.9, 2.1], dmg: 220, str: 3, adv: [0, -8], launch: [0.01, 0.186], jug: [1, 1, 1], ...q } },
-    fw: { f: [17, 15, 16], motion: [[6, 30, 0.8]], hits: [17, 23, 29].map((f, i): H => ({ at: [f, f + 2], box: [0.1, 0.7, 1.15, 1.6], dmg: 110, str: 2, ...(i === 2 ? { adv: [8, 1] as [number, number] } : { stun: [18, 15] as [number, number], push: [0.1, 0.12] as [number, number], stop: 6 }), ...q })) },
-    air: { f: [7, 8, 12], hit: { box: [0.0, 0.0, 1.0, 1.0], dmg: 220, str: 3, ...q } },
-    sp: [sp, od(sp, 'spF+', 'Murder of One Chicken', { proj: [[10, throwIt(170, 5)], [18, { ...throwIt(170, 5), y: 0.6 }]] })],
+    st: { f: [8, 3, 14], hit: { box: [0.15, 0.95, 1.2, 1.45], dmg: 360, str: 3, adv: [6, 0], stop: 9, ...q } },
+    cr: { f: [8, 4, 19], inv: [[4, 9, 'air']], hit: { box: [0.05, 0.75, 0.9, 2.1], dmg: 330, str: 3, adv: [0, -8], launch: [0.01, 0.186], jug: [1, 1, 1], ...q } },
+    fw: { f: [17, 15, 16], motion: [[6, 30, 0.8]], hits: [17, 23, 29].map((f, i): H => ({ at: [f, f + 2], box: [0.1, 0.7, 1.2, 1.6], dmg: 160, str: 2, ...(i === 2 ? { adv: [8, 1] as [number, number] } : { stun: [18, 15] as [number, number], push: [0.1, 0.12] as [number, number], stop: 6 }), ...q })) },
+    air: { f: [7, 8, 12], hit: { box: [0.0, 0.0, 1.0, 1.0], dmg: 330, str: 3, ...q } },
+    sp: [sp, od(sp, 'spF+', 'Murder of One Chicken', { proj: [[10, throwIt(230, 5)], [18, { ...throwIt(230, 5), y: 0.6 }]] })],
   };
 }
 

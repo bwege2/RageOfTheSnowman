@@ -44,9 +44,11 @@ export const cap = (a: Action, dev: Device = activeDevice()): HTMLElement => { c
 /** "Press {LA} then {RA}" -> text with key caps. {F} and {B} = towards / away from the opponent, *bold* */
 export function rich(text: string, dev?: Device): DocumentFragment {
   const f = document.createDocumentFragment();
-  for (const p of text.split(/(\{[A-Z]+\}|\*[^*]+\*)/)) {
+  for (const p of text.split(/(\{[A-Z]+\}(?:\s?\+\s?\{[A-Z]+\})+|\{[A-Z]+\}|\*[^*]+\*)/)) {
     if (!p) continue;
-    if (p[0] === '{') { const a = p.slice(1, -1); f.append(a === 'F' ? cap('R', dev) : a === 'B' ? cap('L', dev) : cap(a as Action, dev)); }
+    // "{D}+{SP}" must not be torn apart at the end of a line
+    if (p[0] === '{' && p.includes('+')) { const g = h('span', { class: 'chord' }); p.split('+').forEach((k, i) => { if (i) g.append('+'); g.append(rich(k.trim(), dev)); }); f.append(g); }
+    else if (p[0] === '{') { const a = p.slice(1, -1); f.append(a === 'F' ? cap('R', dev) : a === 'B' ? cap('L', dev) : cap(a as Action, dev)); }
     else if (p[0] === '*' && p.length > 2) f.append(h('b', null, p.slice(1, -1)));
     else f.append(p);
   }

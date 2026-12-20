@@ -33,9 +33,9 @@ export const BASE_MOVES: Record<BaseId, () => Moves> = {
     airB: move('airB', 'b.tracks.air', 'Steamroller', { f: [11, 14, 14], part: 'base', stance: 'air', hit: { box: [-0.45, -0.2, 0.55, 0.7], dmg: 900, str: 3, level: 'over', stun: [21, 16], air: [0.02, -0.14], effect: 'groundbounce' } }),
   }),
   spring: () => ({
-    stB: move('stB', 'b.spring.st', 'Boing', { f: [8, 4, 17], part: 'base', motion: [[4, 10, 0.3]], cancel: { special: 'contact', super: 'contact', jump: 'hit', rush: 'contact' }, hit: { box: [0.1, 0.3, 0.92, 1.4], dmg: 600, str: 2, adv: [0, -5], launch: [0.022, 0.165], jug: [1, 1, 1], sfx: 'hit_boing' }, cues: [{ f: 5, sfx: 'spring_boing' }] }),
+    stB: move('stB', 'b.spring.st', 'Boing', { f: [8, 4, 17], part: 'base', motion: [[4, 10, 0.3]], cancel: { special: 'contact', super: 'contact', jump: 'hit', rush: 'contact' }, hit: { box: [0.1, 0.3, 0.92, 1.4], dmg: 660, str: 2, adv: [0, -5], launch: [0.022, 0.165], jug: [1, 1, 1], sfx: 'hit_boing' }, cues: [{ f: 5, sfx: 'spring_boing' }] }),
     crB: move('crB', 'b.spring.cr', 'Trip Wire', { f: [10, 4, 21], part: 'base', stance: 'crouch', hit: { box: [0.1, 0.0, 1.2, 0.42], dmg: 700, str: 3, level: 'low', adv: [0, -12], launch: [0.026, 0.075], kd: 'hard', jug: [2, 1, 0], sfx: 'hit_boing' } }),
-    airB: move('airB', 'b.spring.air', 'Pogo Stomp', { f: [7, 26, 10], part: 'base', stance: 'air', jump: { f: 6, vx: 0.045, vy: -0.155, g: 0.004 }, script: 'pogo', hit: { box: [-0.36, -0.25, 0.42, 0.5], dmg: 620, str: 2, level: 'over', stun: [17, 12], jug: [1, 1, 2], sfx: 'hit_boing' }, cues: [{ f: 5, sfx: 'spring_boing' }] }),
+    airB: move('airB', 'b.spring.air', 'Pogo Stomp', { f: [7, 26, 10], part: 'base', stance: 'air', jump: { f: 6, vx: 0.045, vy: -0.155, g: 0.004 }, script: 'pogo', hit: { box: [-0.36, -0.25, 0.42, 0.5], dmg: 700, str: 2, level: 'over', stun: [17, 12], jug: [1, 1, 2], sfx: 'hit_boing' }, cues: [{ f: 5, sfx: 'spring_boing' }] }),
   }),
   chair: () => ({
     stB: move('stB', 'b.chair.st', '360° Feedback', { f: [8, 10, 15], part: 'base', motion: [[4, 18, 0.45]], cancel: MED, hits: [{ at: [8, 9], box: [-0.2, 0.35, 0.95, 1.15], dmg: 320, str: 2, stun: [17, 14], push: [0.05, 0.1], stop: 6 }, { at: [15, 17], box: [0.0, 0.35, 0.98, 1.15], dmg: 380, str: 2, adv: [4, -3] }], cues: [{ f: 3, sfx: 'chair_spin' }] }),
@@ -43,7 +43,7 @@ export const BASE_MOVES: Record<BaseId, () => Moves> = {
     airB: move('airB', 'b.chair.air', 'Open-Plan Office', { f: [8, 12, 11], part: 'base', stance: 'air', hit: { box: [-0.55, -0.1, 0.62, 0.7], dmg: 620, str: 2, level: 'over', stun: [19, 14], float: true, air: [0.024, 0.062] }, cancel: { chain: ['airH'], chainOn: 'hit', super: 'hit' }, cues: [{ f: 3, sfx: 'chair_spin' }] }),
   }),
   robovac: () => ({
-    stB: move('stB', 'b.robovac.st', 'Bumper', { f: [6, 4, 12], part: 'base', motion: [[2, 7, 0.22]], cancel: MED, hit: { box: [0.1, 0.1, 0.82, 0.95], dmg: 480, str: 2, adv: [5, -1] } }),
+    stB: move('stB', 'b.robovac.st', 'Bumper', { f: [6, 4, 12], part: 'base', motion: [[2, 7, 0.22]], cancel: MED, hit: { box: [0.1, 0.1, 0.82, 0.95], dmg: 460, str: 2, adv: [4, -2] } }),
     crB: move('crB', 'b.robovac.cr', 'Suction', { f: [10, 5, 20], part: 'base', stance: 'crouch', script: 'sweep', hit: { box: [0.1, 0.0, 1.32, 0.42], dmg: 650, str: 3, level: 'low', adv: [0, -10], launch: [-0.02, 0.085], kd: 'hard', jug: [2, 1, 0] }, cues: [{ f: 5, sfx: 'vacuum_loop' }] }),
     airB: move('airB', 'b.robovac.air', 'Drop Shipping', { f: [10, 12, 13], part: 'base', stance: 'air', hit: { box: [-0.42, -0.2, 0.5, 0.6], dmg: 740, str: 2, level: 'over', stun: [19, 14], float: true, air: [0.024, 0.062] }, cancel: { chain: ['airH'], chainOn: 'hit', super: 'hit' } }),
   }),
@@ -53,29 +53,29 @@ export const BASE_MOVES: Record<BaseId, () => Moves> = {
 
 const beam = (o: Partial<ProjDef>, hit: Partial<HitDef> = {}): ProjDef => ({
   id: 'laser', model: 'none', kind: 'beam', x: 0.35, y: 1.44, vx: 0, w: 4.2, h: 0.1, life: 9, hits: 1,
-  hit: { dmg: 950, level: 'high', str: 4, stun: [34, 23], push: [1.1, 1.0], launch: [0.085, 0.1], jug: [1, 1, 3], fx: 'hit_electric', sfx: 'hit_electric', effect: 'burn', ...hit }, ...o,
+  hit: { dmg: 880, level: 'high', str: 4, stun: [34, 23], push: [1.1, 1.0], launch: [0.085, 0.1], jug: [1, 1, 3], fx: 'hit_electric', sfx: 'hit_electric', effect: 'burn', ...hit }, ...o,
 });
 const carrot = (o: Partial<ProjDef> = {}): ProjDef => ({
   id: 'carrot', model: 'carrot', kind: 'linear', x: 0.6, y: 1.4, vx: 0.2, vy: -0.0035, w: 0.15, h: 0.07, life: 60, hp: 1,
-  hit: { dmg: 115, level: 'mid', str: 1, stun: [17, 13], push: [0.1, 0.18], stop: 3, guard: 70, jug: [1, 0, 2], chip: 10, sfx: 'hit_stab' }, ...o,
+  hit: { dmg: 135, level: 'mid', str: 1, stun: [17, 13], push: [0.1, 0.18], stop: 3, guard: 70, jug: [1, 0, 2], chip: 10, sfx: 'hit_stab' }, ...o,
 });
 
 export const HEAD_MOVES: Record<HeadId, () => Move[]> = {
   carrot: () => {
-    const m = move('spN', 'h.carrot', 'Nose Job', { f: [13, 5, 23], part: 'head', motion: [[5, 15, 1.35]], cancel: SP, hit: { box: [0.1, 0.95, 0.98, 1.6], dmg: 1050, str: 4, adv: [0, -8], launch: [0.07, 0.1], jug: [1, 1, 3], chip: 80, sfx: 'hit_stab' }, info: 'Lunging headbutt, nose first' });
-    return [m, od(m, 'spN+', 'Plastic Surgery', { motion: [[3, 13, 1.9]], inv: [[1, 12, 'proj']] }, (h) => ({ ...h, from: 11, to: 15, dmg: 1400, launch: [0.11, 0.12], effect: 'wallbounce', kd: 'hard' }))];
+    const m = move('spN', 'h.carrot', 'Nose Job', { f: [14, 5, 25], part: 'head', motion: [[5, 16, 1.25]], cancel: SP, hit: { box: [0.1, 0.95, 0.98, 1.6], dmg: 900, str: 4, adv: [0, -11], launch: [0.07, 0.1], jug: [1, 1, 3], chip: 80, sfx: 'hit_stab' }, info: 'Lunging headbutt, nose first' });
+    return [m, od(m, 'spN+', 'Plastic Surgery', { motion: [[3, 13, 1.9]], inv: [[1, 12, 'proj']] }, (h) => ({ ...h, from: 11, to: 15, dmg: 1250, launch: [0.11, 0.12], effect: 'wallbounce', kd: 'hard' }))];
   },
   laser: () => {
-    const m = move('spN', 'h.laser', 'Laser Eyes', { f: [22, 1, 40], part: 'head', cancel: SP, proj: [[22, beam({})]], cues: [{ f: 4, sfx: 'laser_charge' }, { f: 22, sfx: 'laser_beam' }], info: 'Full screen beam at head height. Can be ducked' });
+    const m = move('spN', 'h.laser', 'Laser Eyes', { f: [21, 1, 38], part: 'head', cancel: SP, proj: [[21, beam({})]], cues: [{ f: 4, sfx: 'laser_charge' }, { f: 21, sfx: 'laser_beam' }], info: 'Full screen beam at head height. Can be ducked' });
     return [m, od(m, 'spN+', 'LASIK', { total: 58, proj: [[17, beam({ y: 0.95, h: 0.75, life: 14 }, { level: 'mid', dmg: 1400, kd: 'hard', launch: [0.1, 0.13], stun: [38, 26] })]], cues: [{ f: 2, sfx: 'laser_charge' }, { f: 17, sfx: 'laser_beam' }] })];
   },
   chili: () => {
     const mk = (n: number, reach: number, d: number): H[] => Array.from({ length: n }, (_, i): H => ({ at: [15 + i * 5, 17 + i * 5], box: [0.3, 0.5, reach, 1.6], dmg: d, str: i === n - 1 ? 4 : 2, stop: 4, fx: 'hit_fire', sfx: 'hit_fire', effect: 'burn', chip: 40, guard: 130, jug: [1, i === n - 1 ? 1 : 0, 3], ...(i === n - 1 ? { adv: [0, -5] as [number, number], launch: [0.07, 0.11] as [number, number] } : { stun: [18, 15] as [number, number], push: [0.12, 0.18] as [number, number] }) }));
-    const m = move('spN', 'h.chili', 'Hot Take', { f: [15, 18, 24], part: 'head', hits: mk(4, 1.75, 240), dis: 0.7, cost: { hp: 150 }, cancel: SP, whoosh: null, cues: [{ f: 13, sfx: 'fire_breath' }], info: 'Fire breath. Burns him, melts you a little' });
+    const m = move('spN', 'h.chili', 'Hot Take', { f: [15, 18, 24], part: 'head', hits: mk(4, 1.75, 240), dis: 0.7, cost: { hp: 110 }, cancel: SP, whoosh: null, cues: [{ f: 13, sfx: 'fire_breath' }], info: 'Fire breath. Burns him, melts you a little' });
     return [m, od(m, 'spN+', 'Scorching Hot Take', { hits: move('spN', 'x', 'x', { f: [13, 24, 22], hits: mk(5, 2.5, 280) }).hits, total: 60, cost: { hp: 200 } })];
   },
   pot: () => {
-    const m = move('spN', 'h.pot', 'Cast-Iron Argument', { f: [18, 4, 24], part: 'head', motion: [[6, 20, 1.6]], armor: [3, 21, 1], cancel: SP, hit: { box: [0.1, 0.8, 1.0, 1.7], dmg: 1250, str: 4, adv: [0, -10], launch: [0.085, 0.09], jug: [1, 1, 3], fx: 'hit_bonk', sfx: 'hit_bonk', word: 'DONG!' }, info: 'Armoured headbutt, takes one hit' });
+    const m = move('spN', 'h.pot', 'Cast-Iron Argument', { f: [18, 4, 24], part: 'head', motion: [[6, 20, 1.6]], armor: [3, 21, 1], cancel: SP, hit: { box: [0.1, 0.8, 1.0, 1.7], dmg: 1180, str: 4, adv: [0, -11], launch: [0.085, 0.09], jug: [1, 1, 3], fx: 'hit_bonk', sfx: 'hit_bonk', word: 'DONG!' }, info: 'Armoured headbutt, takes one hit' });
     return [m, od(m, 'spN+', 'Cast-Iron Debate', { armor: [1, 21, 3], motion: [[4, 20, 2.2]] }, (h) => ({ ...h, dmg: 1500, effect: 'crumple', launch: undefined }))];
   },
   gatling: () => {
@@ -89,26 +89,26 @@ export const HEAD_MOVES: Record<HeadId, () => Move[]> = {
 
 const mortar = (vx: number, o: Partial<ProjDef> = {}): ProjDef => ({
   id: 'mortar', model: 'rocket', kind: 'arc', x: -0.25, y: 1.5, vx, vy: 0.185, g: 0.0082, w: 0.14, h: 0.14, life: 120, blast: 0.75,
-  hit: { dmg: 520, level: 'mid', str: 3, stun: [26, 20], push: [0.5, 0.5], launch: [0.02, 0.15], jug: [1, 1, 2], fx: 'firework', sfx: 'firework_burst', chip: 40 }, ...o,
+  hit: { dmg: 480, level: 'mid', str: 3, stun: [26, 20], push: [0.5, 0.5], launch: [0.02, 0.15], jug: [1, 1, 2], fx: 'firework', sfx: 'firework_burst', chip: 40 }, ...o,
 });
 const elf = (o: Partial<ProjDef> = {}): ProjDef => ({
   id: 'elf', model: 'elf', kind: 'ground', x: 0.5, y: 0.6, vx: 0.072, vy: 0.04, g: 0.008, w: 0.24, h: 0.34, life: 130, hp: 1, arm: 6,
-  hit: { dmg: 650, level: 'mid', str: 3, stun: [25, 19], push: [0.6, 0.6], launch: [0.03, 0.13], jug: [1, 1, 2] }, ...o,
+  hit: { dmg: 560, level: 'mid', str: 3, stun: [25, 19], push: [0.6, 0.6], launch: [0.03, 0.13], jug: [1, 1, 2] }, ...o,
 });
 
 export const BACK_MOVES: Record<BackId, () => Move[]> = {
   scarf: () => {
     const m = move('spD', 'k.scarf', 'Scarf-Copter', {
       f: [6, 16, 24], part: 'back', jump: { f: 8, vx: 0.018, vy: 0.155, g: 0.0082 }, landing: 17, inv: [[1, 12, 'air'], [1, 7, 'throw']], cancel: SP,
-      hits: [{ at: [6, 9], box: [-0.2, 0.5, 0.85, 2.0], dmg: 700, str: 4, adv: [0, -26], launch: [0.02, 0.165], jug: [1, 1, 3], stun: [30, 14] }, ...[13, 18].map((f): H => ({ at: [f, f + 2], box: [-0.6, 0.6, 0.85, 2.1], dmg: 260, str: 2, air: [0.022, 0.1], jug: [1, 0, 6], stun: [24, 12], stop: 5 }))],
+      hits: [{ at: [6, 9], box: [-0.2, 0.5, 0.85, 2.0], dmg: 780, str: 4, adv: [0, -26], launch: [0.02, 0.165], jug: [1, 1, 3], stun: [30, 14] }, ...[13, 18].map((f): H => ({ at: [f, f + 2], box: [-0.6, 0.6, 0.85, 2.1], dmg: 260, str: 2, air: [0.022, 0.1], jug: [1, 0, 6], stun: [24, 12], stop: 5 }))],
       cues: [{ f: 4, sfx: 'scarf_copter' }], info: 'Rising anti-air. Very unsafe when blocked',
     });
     return [m, od(m, 'spD+', 'Turbo Scarf-Copter', { inv: [[1, 13, 'all']], jump: { f: 7, vx: 0.026, vy: 0.17, g: 0.0082 } }, (h, i) => ({ ...h, dmg: i === 0 ? 800 : 380 }))];
   },
   rocket: () => {
     const m = move('spD', 'k.rocket', 'Lift-Off', {
-      f: [8, 11, 24], part: 'back', jump: { f: 7, vx: 0.105, vy: 0.13, g: 0.0078 }, landing: 20, inv: [[1, 10, 'air']], cancel: SP,
-      hit: { box: [0.0, 0.7, 0.95, 1.9], dmg: 1250, str: 4, stun: [30, 14], launch: [0.05, 0.16], jug: [1, 1, 3] }, cues: [{ f: 3, sfx: 'rocket_ignite' }, { f: 7, vfx: 'rocket_boost', y: 0.6, x: -0.3 }], info: 'Flying headbutt, diagonally up',
+      f: [8, 11, 24], part: 'back', jump: { f: 7, vx: 0.105, vy: 0.13, g: 0.0078 }, landing: 16, inv: [[1, 11, 'air']], cancel: SP,
+      hit: { box: [0.0, 0.7, 0.98, 1.9], dmg: 1300, str: 4, stun: [30, 14], launch: [0.05, 0.16], jug: [1, 1, 3] }, cues: [{ f: 3, sfx: 'rocket_ignite' }, { f: 7, vfx: 'rocket_boost', y: 0.6, x: -0.3 }], info: 'Flying headbutt, diagonally up',
     });
     const dive = move('spA', 'k.rocket.air', 'Re-Entry', { f: [10, 30, 10], part: 'back', stance: 'air', jump: { f: 9, vx: 0.13, vy: -0.11, g: 0.002 }, landing: 13, hit: { box: [0.0, -0.1, 0.8, 0.95], dmg: 900, str: 4, level: 'over', stun: [24, 14], air: [0.05, 0.1], jug: [1, 1, 2] }, cues: [{ f: 5, sfx: 'rocket_ignite' }] });
     return [m, od(m, 'spD+', 'Moon Landing', { inv: [[1, 14, 'all']] }, (h) => ({ ...h, dmg: 1650, kd: 'hard', fx: 'explosion', sfx: 'explosion' })), dive];
@@ -125,7 +125,7 @@ export const BACK_MOVES: Record<BackId, () => Move[]> = {
     return [m, od(m, 'spD+', 'Grand Finale', { proj: [0.024, 0.042, 0.06, 0.078, 0.096].map((vx, i) => [12 + i * 5, mortar(vx, { hit: { ...mortar(0).hit, dmg: 650 } })] as [number, ProjDef]), total: 48 })];
   },
   sack: () => {
-    const m = move('spD', 'k.sack', 'Mystery Present', { f: [14, 1, 24], part: 'back', cancel: SP, proj: [[14, 'random']], cues: [{ f: 8, sfx: 'gift_throw' }], info: 'Could be a bomb. Could be socks' });
+    const m = move('spD', 'k.sack', 'Mystery Present', { f: [15, 1, 27], part: 'back', cancel: SP, proj: [[15, 'random']], cues: [{ f: 8, sfx: 'gift_throw' }], info: 'Could be a bomb. Could be socks' });
     return [m, od(m, 'spD+', 'Christmas Eve', { proj: [[10, 'random'], [18, 'random'], [26, 'random']], total: 44 })];
   },
   elf: () => {

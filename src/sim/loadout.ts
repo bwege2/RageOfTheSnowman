@@ -19,15 +19,15 @@ interface BaseStats { walkF: number; walkB: number; dashF: FighterDef['dashF']; 
 /** jump: height = v² / 2g, time in the air = 2v / g */
 export const BASE_STATS: Record<BaseId, BaseStats> = {
   ball: { walkF: 0.049, walkB: 0.036, dashF: { dur: 19, dist: 1.4 }, dashB: { dur: 23, dist: 1.05, inv: 14 }, jumpV: 0.208, jumpG: 0.0107, jumpX: 0.056, airJumps: 0 },
-  wheels: { walkF: 0.058, walkB: 0.04, dashF: { dur: 18, dist: 1.95 }, dashB: { dur: 25, dist: 1.3, inv: 12 }, jumpV: 0.2, jumpG: 0.0107, jumpX: 0.062, airJumps: 0, hp: -300 },
+  wheels: { walkF: 0.059, walkB: 0.04, dashF: { dur: 18, dist: 1.95 }, dashB: { dur: 25, dist: 1.3, inv: 12 }, jumpV: 0.2, jumpG: 0.0107, jumpX: 0.062, airJumps: 0, hp: -200 },
   tracks: { walkF: 0.041, walkB: 0.031, dashF: { dur: 24, dist: 1.5, armor: 1 }, dashB: { dur: 26, dist: 0.9, inv: 12 }, jumpV: 0.194, jumpG: 0.0112, jumpX: 0.046, airJumps: 0, mods: { push: 0.82 }, hp: 700 },
-  spring: { walkF: 0.046, walkB: 0.036, dashF: { dur: 19, dist: 1.45 }, dashB: { dur: 22, dist: 1.15, inv: 14 }, jumpV: 0.228, jumpG: 0.0107, jumpX: 0.06, airJumps: 1, hp: -300 },
+  spring: { walkF: 0.046, walkB: 0.036, dashF: { dur: 19, dist: 1.45 }, dashB: { dur: 22, dist: 1.15, inv: 14 }, jumpV: 0.228, jumpG: 0.0107, jumpX: 0.06, airJumps: 1, hp: -100 },
   chair: { walkF: 0.05, walkB: 0.043, dashF: { dur: 18, dist: 1.5 }, dashB: { dur: 21, dist: 1.5, inv: 16 }, jumpV: 0.198, jumpG: 0.0107, jumpX: 0.054, airJumps: 0 },
-  robovac: { walkF: 0.051, walkB: 0.041, dashF: { dur: 20, dist: 1.45 }, dashB: { dur: 23, dist: 1.1, inv: 14 }, jumpV: 0.196, jumpG: 0.0107, jumpX: 0.052, airJumps: 0, mods: { pile: 1.1 } },
+  robovac: { walkF: 0.051, walkB: 0.041, dashF: { dur: 20, dist: 1.45 }, dashB: { dur: 23, dist: 1.1, inv: 14 }, jumpV: 0.196, jumpG: 0.0107, jumpX: 0.052, airJumps: 0, hp: -100 },
 };
 /** carrying a tree is exercise */
 const ARM_WEIGHT: Partial<Record<ArmId, number>> = { tree: 0.95, chainsaw: 0.98, bat: 0.99, glove: 0.98, chicken: 1.03, twig: 1.015, fish: 1.01 };
-const HEAD_MODS: Partial<Record<HeadId, Partial<Mods>>> = { pot: { def: 0.95 } };
+const HEAD_MODS: Partial<Record<HeadId, Partial<Mods>>> = { pot: { def: 0.97 } };
 
 export function movesFor(l: Loadout): Partial<Record<Slot, Move>> {
   const m: Partial<Record<Slot, Move>> = { ...universalMoves(), ...leftMoves(l.armL), ...rightMoves(l.armR), ...BASE_MOVES[l.base]() };
