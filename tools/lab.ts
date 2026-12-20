@@ -3,27 +3,13 @@ import { buildDef, STARTER } from '../src/sim/loadout.ts';
 import { inNeutral, step } from '../src/sim/step.ts';
 import { IN } from '../src/sim/types.ts';
 import type { Fighter, FighterDef, Loadout, Slot, World, WorldOpts } from '../src/sim/types.ts';
-import { createWorld } from '../src/sim/world.ts';
 
+import { arena, PRESS } from '../src/game/combolab.ts';
 export { IN };
 export const L = (o: Partial<Loadout> = {}): Loadout => ({ ...STARTER, ...o });
 export const D = (o: Partial<Loadout> = {}, x: Parameters<typeof buildDef>[3] = {}): FighterDef => buildDef('p', 'P', L(o), x);
 
-/** fight that is already running; A stands left and faces right */
-export function arena(a: FighterDef, b: FighterDef, dist = 1, opts: Partial<WorldOpts> = {}, center = 0): World {
-  const w = createWorld([a, b], { noPiles: true, time: 0, ...opts }, 4711);
-  w.phase = 'fight';
-  for (const f of w.f) f.state = 'idle';
-  w.f[0].x = center - dist / 2; w.f[1].x = center + dist / 2;
-  step(w, 0, 0);
-  return w;
-}
-/** buttons for a slot, for a fighter that looks to the right */
-export const PRESS: Partial<Record<Slot, number>> = {
-  stL: IN.LA, crL: IN.LA | IN.D, stH: IN.RA, crH: IN.RA | IN.D, fwH: IN.RA | IN.R, stB: IN.BA, crB: IN.BA | IN.D,
-  spN: IN.SP, spF: IN.SP | IN.R, spD: IN.SP | IN.D, spB: IN.SP | IN.L, 'spN+': IN.SP | IN.PA, 'spF+': IN.SP | IN.PA | IN.R, 'spD+': IN.SP | IN.PA | IN.D, 'spB+': IN.SP | IN.PA | IN.L,
-  impact: IN.IM, throw: IN.TH, rage1: IN.RG | IN.D, rage3: IN.RG, taunt: IN.TAUNT, stH2: IN.RA, stH3: IN.RA,
-};
+export { arena, PRESS };
 export const free = (f: Fighter) => inNeutral(f);
 
 /** A does the move once, B holds `guard`. Returns the frame advantage for A, what happened and on which frame it connected. */

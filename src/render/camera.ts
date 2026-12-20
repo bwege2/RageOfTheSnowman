@@ -16,6 +16,8 @@ export class FightCamera {
   wall = 7.5;
   /** height of the taller fighter including a hat */
   tall = 1.88;
+  /** distance and height when both just stand there */
+  rest = { dist: 4.75, y: 1.02 };
   private first = true;
 
   resize(aspect: number) { this.cam.aspect = aspect; this.cam.updateProjectionMatrix(); }
@@ -39,10 +41,10 @@ export class FightCamera {
       const sep = Math.abs(ax - bx), th = Math.tan((32 * D) / 2) * Math.min(aspect, 2.1);
       const hi = Math.max(ay, by), low = Math.min(ay, by) - 0.32, top = hi + this.tall, tv = Math.tan((32 * D) / 2);
       // wide enough for both, and high enough for somebody who jumps (the floor may be cut a little)
-      const dist = Math.min(8.2, Math.max(4.75, (sep / 2 + 1.35) / th, ((top - low) / (2 * tv)) * 0.86));
+      const dist = Math.min(8.2, Math.max(this.rest.dist, (sep / 2 + 1.35) / th, ((top - low) / (2 * tv)) * 0.86));
       const half = dist * th, lim = Math.max(0, this.wall + 1.15 - half);
       const gx = Math.max(-lim, Math.min(lim, (ax + bx) / 2));
-      const goal: Shot = { x: gx, y: Math.max(1.02 + (dist - 4.75) * 0.1, top + 0.12 - dist * tv), z: 0, dist, yaw: 0, pitch: 2.4, roll: 0, fov: 32 };
+      const goal: Shot = { x: gx, y: Math.max(this.rest.y + (dist - this.rest.dist) * 0.1, top + 0.12 - dist * tv), z: 0, dist, yaw: 0, pitch: 2.4, roll: 0, fov: 32 };
       const k = this.first ? 1 : 1 - Math.exp(-dt * 9), kd = this.first ? 1 : 1 - Math.exp(-dt * (goal.dist > t.dist ? 9 : 4));
       this.base.x = mix(this.base.x, goal.x, k); this.base.y = mix(this.base.y, goal.y, this.first ? 1 : 1 - Math.exp(-dt * (goal.y > this.base.y ? 15 : 8))); this.base.dist = mix(this.base.dist, goal.dist, kd);
       this.first = false;
