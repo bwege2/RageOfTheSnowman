@@ -5,7 +5,7 @@ import { tr, type T } from './lang.ts';
 import { persist, save, type Save } from './save.ts';
 
 /** what just happened. `me` is the side of the player */
-export interface Moment { w?: World; me?: 0 | 1; foe?: string; boss?: boolean; won?: boolean; mode?: 'arena' | 'versus' | 'online' | 'tutorial'; event?: 'giveup' | 'loop' | 'bought' }
+export interface Moment { w?: World; me?: 0 | 1; foe?: string; boss?: boolean; won?: boolean; mode?: 'arena' | 'versus' | 'online' | 'tutorial'; event?: 'giveup' | 'loop' | 'bought' | 'code' }
 export interface Medal { id: string; name: T; text: T; icon: string; coal: number; secret?: boolean; test(m: Moment, s: Save): boolean }
 const F = (m: Moment) => m.w!.f[m.me ?? 0], O = (m: Moment) => m.w!.f[(1 - (m.me ?? 0)) as 0 | 1], fight = (m: Moment) => !!m.w && m.mode !== 'tutorial', won = (m: Moment) => fight(m) && !!m.won;
 const beat = (id: string) => (m: Moment) => won(m) && m.mode === 'arena' && m.foe === id;
@@ -33,6 +33,7 @@ export const MEDALS: Medal[] = [
   { id: 'ruprecht', name: tr('Customer Service', 'Kundenservice'), text: tr('Beat Knecht Ruprecht in his own basement', 'Knecht Ruprecht im eigenen Keller besiegen'), icon: 'star', coal: 120, test: beat('ruprecht') },
   { id: 'loop', name: tr('Another Winter', 'Noch ein Winter'), text: tr('Keep going after the end', 'Nach dem Ende weitermachen'), icon: 'arena', coal: 40, test: (m) => m.event === 'loop' },
   { id: 'quit', name: tr('Rage Quit', 'Rage Quit'), text: tr('Give up', 'Aufgeben'), icon: 'back', coal: 1, secret: true, test: (m) => m.event === 'giveup' },
+  { id: 'code', name: tr('Migraine', 'Migräne'), text: tr('Enter a very old code in the menu', 'Im Menü einen sehr alten Code eingeben'), icon: 'crown', coal: 30, secret: true, test: (m) => m.event === 'code' },
   { id: 'hats', name: tr('Hat Stand', 'Hutständer'), text: tr('Own six hats. You have one head', 'Sechs Hüte besitzen. Du hast einen Kopf'), icon: 'tophat', coal: 40, test: (_, s) => HATS_ALL.filter((k) => s.owned.includes(k)).length >= 6 },
   { id: 'arms', name: tr('Arms Race', 'Wettrüsten'), text: tr('Own every weapon', 'Alle Waffen besitzen'), icon: 'shop', coal: 150, test: (_, s) => ARMS_ALL.every((k) => s.owned.includes(k)) },
   { id: 'spender', name: tr('Coal Phase-Out Postponed', 'Kohleausstieg verschoben'), text: tr('Spend 1500 coal', '1500 Kohle ausgeben'), icon: 'coal', coal: 50, test: (_, s) => s.spent >= 1500 },

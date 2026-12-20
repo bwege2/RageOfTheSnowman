@@ -7,6 +7,7 @@ import type { SfxName, VoiceSet } from '../audio/names.ts';
 import { makeCtx, PAL } from '../assets/mat.ts';
 import type { Fighter, FighterDef, GameEvent, World } from '../sim/types.ts';
 import { SNOW } from '../sim/consts.ts';
+import { FOE_PROJ } from '../sim/moves/bosses.ts';
 import { FightCamera } from './camera.ts';
 import { makeEnvironment } from './env.ts';
 import { FighterView } from './fighterView.ts';
@@ -77,6 +78,26 @@ export class FightScene {
     this.views = [new FighterView(defs[0], 0, PAL.p1), new FighterView(defs[1], 1, PAL.p2)];
     for (const v of this.views) { await v.build(); v.ctx.fx.rimColor.value.setHex(s.rim); this.scene.add(v.group); }
     this.camera.tall = Math.max(1.88, ...defs.map((d) => d.tall * 1.09)); this.camera.cut();
+    await this.warm(defs);
+  }
+
+  /** Everything that can appear later (projectiles, snow, effects) is built and drawn once behind the curtain:
+   *  the first rocket of a fight must not cost half a second. */
+  private spare: THREE.Group | null = null;
+  private async warm(defs: [FighterDef, FighterDef]): Promise<void> {
+    const g = (this.spare = new THREE.Group()), cam = this.camera;
+    defs.forEach((d, i) => {
+      const ids = new Set<string>(d.mods.elfHelper ? ['snowball'] : []); if (d.boss) for (const p of Object.values(FOE_PROJ)) ids.add(p.model); if (d.traits.includes('manager')) ids.add('paper');
+      for (const m of Object.values(d.moves)) for (const [, p] of m.proj ?? []) for (const q of p === 'random' ? (['gift', 'bomb', 'sock', 'coin', 'bottle', 'heart', 'snowball'] as const) : [p.model]) ids.add(q);
+      for (const id of ids) if (id !== 'none') g.add(buildProjectile(this.pctx[i], id as Parameters<typeof buildProjectile>[1]).object);
+      g.add(new THREE.Mesh(this.pileGeo, this.pileMat[i]), new THREE.Mesh(chunk, this.pileMat[i]));
+    });
+    g.traverse((o) => { o.frustumCulled = false; o.castShadow = true; }); g.position.set(0, 1, -0.5); g.scale.setScalar(0.02); this.scene.add(g);
+    for (const v of this.views) v.group.visible = true;
+    cam.update(-1.2, 0, 1.2, 0, 0, 0); this.vfx.update(0, cam.cam);
+    await this.pipeline.compile(this.scene, cam.cam);
+    this.pipeline.render(this.scene, cam.cam, 0); this.vfx.update(0, cam.cam); this.pipeline.render(this.scene, cam.cam, 0);
+    g.visible = false;
   }
 
   // ---------------------------------------------------------------------------------------------- per frame

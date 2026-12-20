@@ -6,6 +6,8 @@ import type { StageId } from '../assets/contracts.ts';
 import { FightRunner, type Source } from '../game/fight.ts';
 import { pickOne, t, tr } from '../game/lang.ts';
 import type { Opponent } from '../game/opponents.ts';
+import { TAUNTS } from '../game/opponents.ts';
+import { INSULTS } from '../net/insults.ts';
 import { save } from '../game/save.ts';
 import type { FighterDef, GameEvent, World, WorldOpts } from '../sim/types.ts';
 import { createWorld } from '../sim/world.ts';
@@ -121,6 +123,8 @@ export class FightMode implements Mode {
 
   private event(e: GameEvent, w: World): void {
     this.hud.event(e, w); this.o.onEvent?.(e, w, this); this.rumble(e);
+    // the same line on both screens of an online duel: chosen by the clock of the fight, not by chance
+    if (e.e === 'taunt') { const own = e.who === 1 && this.o.foe ? TAUNTS[this.o.foe.id] : undefined, l = own ?? INSULTS; this.hud.say(e.who, t(l[(w.frame * 7 + e.who * 5) % l.length]), 2.2); }
     if (e.e === 'trait') { const foe = this.o.foe, l = e.who === 1 ? foe?.says?.[e.id === 'market' ? ((e.v ?? 0) > 0 ? 'market_up' : 'market_down') : e.id] : null; if (l) this.hud.say(1, t(pickOne(l)), 1.7); }
     if (e.e === 'ko') {
       const h = this.hud;

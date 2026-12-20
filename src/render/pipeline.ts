@@ -182,6 +182,13 @@ export class Pipeline {
     this.renderer.render(this.quadScene, this.quadCam);
   }
 
+  /** builds all shader programs of a scene without blocking, so that nothing stutters later */
+  async compile(scene: THREE.Scene, camera: THREE.Camera): Promise<void> {
+    const r = this.renderer; r.setRenderTarget(this.sceneRT);
+    const ready = r.compileAsync(scene, camera); r.setRenderTarget(null);
+    await Promise.race([ready, new Promise((ok) => setTimeout(ok, 6000))]).catch(() => {});
+  }
+
   render(scene: THREE.Scene, camera: THREE.Camera, time: number) {
     const r = this.renderer;
     r.info.reset();

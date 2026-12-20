@@ -165,7 +165,6 @@ export class Room {
           this.before = this.session; const s = (this.session = new Rollback(me, this.match, (p) => this.send(p as unknown as Msg))); s.onDesync = (f) => { console.warn('desync at tick', f); if (over) return; over = true; app.ask(t(tr('TWO REALITIES', 'ZWEI WIRKLICHKEITEN')), t(tr('Both computers saw a different fight. Nobody wins, everybody is right.', 'Beide Computer haben einen anderen Kampf gesehen. Keiner gewinnt, alle haben recht.')), [['OK', () => this.lobby()]]); };
           fm.run.stepper = (w) => { const ok = s.tick(w, () => human.next(w)), quiet = performance.now() - s.lastHeard; slow.classList.toggle('on', quiet > 1200); if (quiet > 15000 && !this.dead) { this.leave(); this.dead = false; this.lost(); } if (n++ % 30 === 0) net.textContent = `${Math.round(s.rtt)} ms`; return ok; };
         },
-        onEvent: (e) => { if (e.e === 'taunt' && e.who === me) this.insult(); },
         onPause: (fm) => app.ask(t(tr('RUN AWAY?', 'ABHAUEN?')), t(tr('There is no pause online. He keeps hitting you while you read this.', 'Online gibt es keine Pause. Während du das liest, wirst du weiter verprügelt.')), [[t(tr('Keep fighting', 'Weiterkämpfen')), () => { void fm; }], [t(tr('Run away', 'Abhauen')), () => { this.leave(); void app.go(() => onlineScreen()); }]]),
         onEnd: (w) => { if (!over) { over = true; this.round(w); } },
       });

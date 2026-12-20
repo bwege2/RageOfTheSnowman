@@ -167,3 +167,23 @@ export const ACTS: Act[] = [
   { id: 3, stage: 'factory', music: 'factory', name: tr('Santa\'s Workshop™', 'Santas Werkstatt™'), line: tr('Days without an accident: 0. Days without a union: all of them.', 'Tage ohne Unfall: 0. Tage ohne Betriebsrat: alle.'), foes: ['harry', 'sloppy', 'chad', 'dennis', 'bernd'], boss: 'santa' },
   { id: 4, stage: 'summit', music: 'summit', name: tr('Climate Summit', 'Klimagipfel'), line: tr('900 private jets. One resolution: to meet again.', '900 Privatjets. Ein Beschluss: Man trifft sich wieder.'), foes: ['klaus', 'nils', 'frostine', 'harry'], boss: 'sun' },
 ];
+
+/** in the fight, when somebody presses the taunt button */
+export const TAUNTS: Partial<Record<CostumeId | BossId, T[]>> = {
+  paul: [tr('Was that okay? Please rate me.', 'War das okay so? Bitte bewerten.'), tr('I have a student loan!', 'Ich muss noch BAföG zurückzahlen!')],
+  sloppy: [tr('This taunt was created with care. Probably.', 'Diese Verspottung wurde mit Sorgfalt erstellt. Vermutlich.'), tr('Insult: {insert insult here}', 'Beleidigung: {Beleidigung hier einfügen}')],
+  klaus: [tr('I can wait. I HAVE to wait.', 'Ich kann warten. Ich MUSS warten.'), tr('Could you scratch my back? I cannot reach.', 'Kannst du mich kurz am Rücken kratzen?')],
+  karen: [tr('Do you KNOW who my cousin is?', 'Wissen Sie eigentlich, WER mein Schwager ist?'), tr('I will be leaving a review.', 'Das gibt eine Bewertung. Eine LANGE.')],
+  chad: [tr('Feel that! Go on, feel it!', 'Fass mal an! Komm, fass an!'), tr('I eat ice cubes. RAW.', 'Ich esse Eiswürfel. ROH.')],
+  harry: [tr('Have fun staying poor!', 'Viel Spaß beim Armbleiben!'), tr('You just do not understand the technology.', 'Du verstehst nur die Technologie nicht.')],
+  bernd: [tr('Form 7b. In triplicate.', 'Formular 7b. In dreifacher Ausfertigung.'), tr('That is not my department.', 'Dafür bin ich nicht zuständig.')],
+  frostine: [tr('Link in bio!', 'Link in der Bio!'), tr('Use code SLUSH for 5 % off your funeral!', 'Mit dem Code MATSCH gibt es 5 % auf deine Beerdigung!')],
+  dennis: [tr('Left it with a neighbour. In Denmark.', 'Liegt beim Nachbarn. In Dänemark.'), tr('Between 8 and 8, I said!', 'Zwischen 8 und 20 Uhr, hab ich gesagt!')],
+  nils: [tr('I am not angry. I am DISAPPOINTED!', 'Ich bin nicht wütend. Ich bin ENTTÄUSCHT!'), tr('Let it go. No, not your guard. Yes, your guard.', 'Lass einfach los. Am besten deine Deckung.')],
+  steve: [tr('LOL get good', 'lol werd erst mal besser'), tr('I am not even using my main.', 'Das ist nicht mal mein Hauptcharakter.')],
+  guenther: [tr('In MY day snow was still white!', 'ZU MEINER ZEIT war Schnee noch weiß!'), tr('Who is paying for this?', 'Wer zahlt das hier eigentlich?')],
+  bunny: [tr('I hide eggs. I also hide bodies.', 'Ich verstecke Eier. Und andere Dinge.'), tr('Too slow, frosty!', 'Zu langsam, Frosti!')],
+  santa: [tr('Ho. Ho. How much do you earn?', 'Ho. Ho. Was verdienen Sie eigentlich?'), tr('I know when you are sleeping. It is in the app.', 'Ich weiß, wann du schläfst. Steht in der App.')],
+  sun: [tr('I am not even at noon yet.', 'Bei mir ist noch nicht mal Mittag.'), tr('Sunscreen? Cute.', 'Sonnencreme? Süß.')],
+  ruprecht: [tr('You break it, you bought it.', 'Anfassen heißt kaufen.'), tr('Any naughty children here? Ah. One.', 'Gibt\'s hier auch unartige Kinder? Ah. Eins.')],
+};

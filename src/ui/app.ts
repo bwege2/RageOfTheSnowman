@@ -1,7 +1,9 @@
 // The shell around everything: one canvas, one interface layer, a stack of screens, one main loop.
 import { audio } from '../audio/engine.ts';
 import { input, PadNav, type Nav } from '../game/input.ts';
-import { save } from '../game/save.ts';
+import { t, tr } from '../game/lang.ts';
+import { persist, save } from '../game/save.ts';
+import { FighterView } from '../render/fighterView.ts';
 import { Pipeline } from '../render/pipeline.ts';
 import { div, Focus, h, raf, wait, type Child } from './dom.ts';
 import { icon } from './icon.ts';
@@ -59,6 +61,7 @@ class App {
   settings(): void {
     const s = save.settings; Object.assign(audio.vol, { master: s.master, music: s.music, sfx: s.sfx, voice: s.voice }); audio.applyVolume(); input.rumbles = s.rumble;
     const q = s.quality === 'auto' ? 'high' : s.quality; if (this.pipeline.quality !== q) { this.pipeline.resScale = 1; this.scaleI = 0; this.pipeline.setQuality(q); this.mode?.resize(this.aspect); }
+    FighterView.heads = save.heads === 2 ? 1.75 : 1;
     document.documentElement.lang = s.lang; document.documentElement.classList.toggle('calm', !s.flashes);
   }
 
@@ -90,12 +93,23 @@ class App {
   get top(): Screen | undefined { return this.stack[this.stack.length - 1]; }
   nav(n: Nav, repeat = false): void {
     if (this.busy) return; const s = this.top; if (!s) return;
+    if (!repeat && this.secret(n)) return;
     if (s.nav?.(n)) return;
     if (repeat && (n === 'ok' || n === 'back')) return;
     if (n === 'back') { if (s.back) { audio.sfx('ui_back'); s.back(); } return; }
     if (n === 'ok' || n === 'start') { this.focus.ok(); return; }
     this.focus.move(n);
   }
+  /** some things never change */
+  private typed = '';
+  private secret(n: Nav): boolean {
+    this.typed = (this.typed + ({ up: 'U', down: 'D', left: 'L', right: 'R' } as Record<string, string>)[n]).slice(-8);
+    if (this.typed !== 'UUDDLRLR' || !this.top?.el.classList.contains('main')) return false;
+    this.typed = ''; save.heads = save.heads === 2 ? 1 : 2; persist(); this.settings(); audio.sfx('airhorn');
+    this.toast('crown', t(save.heads === 2 ? tr('BIG HEADS', 'DICKKÖPFE') : tr('NORMAL HEADS', 'NORMALE KÖPFE')), t(save.heads === 2 ? tr('Same brain, more packaging. Enter it again to get rid of them', 'Gleiches Hirn, mehr Verpackung. Noch mal eingeben, dann sind sie weg') : tr('Back to reality', 'Zurück in die Wirklichkeit')));
+    this.onSecret?.(); return true;
+  }
+  onSecret: (() => void) | null = null;
   setMode(m: Mode | null): void { if (m === this.mode) return; this.mode?.dispose(); this.mode = m; m?.resize(this.aspect); }
   /** puts a screen on top of the others */
   open(s: Screen): void {

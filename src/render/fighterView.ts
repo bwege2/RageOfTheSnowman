@@ -64,6 +64,8 @@ export class FighterView {
   /** extra size from gimmicks (reached slowly) and a sideways stagger in degrees (fades out) */
   grow = 1; tilt = 0; private grown = 1;
   victory = 0;
+  /** secret: size of all heads */
+  static heads = 1;
   readonly def: FighterDef;
   readonly side: 0 | 1;
 
@@ -221,7 +223,9 @@ export class FighterView {
     const sc = (ov?.scale ?? 1) * this.scale * this.grown;
     // Nils really does hover. A bit
     const hover = this.def.traits.includes('levitate') && !this.def.boss && f.state !== 'down' && f.state !== 'getup' && f.hp > 0 ? 0.1 + Math.sin(time * 2.1) * 0.03 : 0;
+    const heads = FighterView.heads; if (heads > 1) P.hy += 0.16 * (heads - 1);
     applyPose(this.body, P, { x: x + ox, y: y + hover, z: ov?.z ?? 0, facing, lift, rolling: this.roll, scale: sc });
+    if (heads > 1) this.body.head.scale.multiplyScalar(heads);
     // wheels, spring and chair stay under the ball
     if (basePart && !this.def.boss) { const k = this.body.dims.headY / 1.5; basePart.object.position.set(P.bx * k, Math.max(0, P.by) * k, P.bz * k); }
 

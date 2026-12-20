@@ -8,6 +8,8 @@ import { icon } from './icon.ts';
 
 export function award(m: Moment): void { checkMedals(m).forEach((x, i) => setTimeout(() => app.toast(x.icon, t(x.name), `${t(x.text)} · +${x.coal} ${t(tr('coal', 'Kohle'))}`), i * 900)); }
 
+app.onSecret = () => award({ event: 'code' });
+
 export function medalScreen(): Screen {
   const n = save.achievements.length;
   const s: Screen = {
