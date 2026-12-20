@@ -61,7 +61,7 @@ export class FighterView {
   private face: Face | '' = '';
   override: Override | null = null;
   /** world positions for effects */
-  readonly tipL = new THREE.Vector3(); readonly tipR = new THREE.Vector3(); readonly headPos = new THREE.Vector3(); readonly muzzle = new THREE.Vector3();
+  readonly tipL = new THREE.Vector3(); readonly tipR = new THREE.Vector3(); readonly headPos = new THREE.Vector3(); readonly muzzle = new THREE.Vector3(); readonly nozzle = new THREE.Vector3();
   scale = 1;
   /** extra size from gimmicks (reached slowly) and a sideways stagger in degrees (fades out) */
   grow = 1; tilt = 0; private grown = 1;
@@ -102,7 +102,7 @@ export class FighterView {
     const put = (slot: 'armL' | 'armR' | 'head' | 'base' | 'back' | 'hat', p: PartModel | null) => { if (!p) return; this.parts[slot] = p; this.detach.push(attachPart(this.body, slot, p)); };
     if (d.boss) { put('armL', buildBossArm(ctx, d.boss, 'L')); put('armR', buildBossArm(ctx, d.boss, 'R')); }
     else {
-      put('armL', buildArm(ctx, l.armL)); put('armR', buildArm(ctx, l.armR)); put('head', buildHeadPart(ctx, l.head)); put('base', buildBase(ctx, l.base)); put('back', buildBack(ctx, l.back));
+      put('armL', buildArm(ctx, l.armL)); put('armR', buildArm(ctx, l.armR)); put('head', buildHeadPart(ctx, l.head)); put('base', buildBase(ctx, l.base)); if (d.costume !== 'dennis') put('back', buildBack(ctx, l.back)); // his pile of parcels is his sack
       // a pot covers the skull, there is no room for a hat
       if (l.hat !== 'none' && l.head !== 'pot') put('hat', buildHat(ctx, l.hat as HatId));
     }
@@ -283,7 +283,7 @@ export class FighterView {
     this.body.root.visible = ov?.visible ?? true;
     this.body.root.updateMatrixWorld(true);
     this.body.head.getWorldPosition(this.headPos);
-    this.parts.head?.muzzle?.getWorldPosition(this.muzzle);
+    this.parts.head?.muzzle?.getWorldPosition(this.muzzle); this.parts.back?.muzzle?.getWorldPosition(this.nozzle);
     this.trail(this.trailL, this.parts.armL, this.tipL, mv, 'armL', f, dt); this.trail(this.trailR, this.parts.armR, this.tipR, mv, 'armR', f, dt);
 
     // contact shadow

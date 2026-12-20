@@ -36,7 +36,6 @@ export function createVfx(): VfxSystemX {
   const screen = {
     play(kind: number, x: number, y: number, scale: number) { sKind = kind; sAge = 0; sScale = scale; back.wx = x; back.wy = y; back.mesh.visible = true; },
     flash(c: Col, alpha: number, dur: number) { fCol = c; fAlpha = alpha; fDur = dur; fAge = 0; over.mesh.visible = true; },
-    glitch() {},
   };
   const backdrop = (dt: number, cam: THREE.Camera) => {
     if (!sKind) return;

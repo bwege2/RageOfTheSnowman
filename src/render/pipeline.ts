@@ -41,7 +41,7 @@ varying vec2 vUv;
 uniform sampler2D tex, bloomTex;
 uniform float bloom, exposure, saturation, vignette, grain, time, aspect;
 uniform vec3 shadowTint, highTint;
-uniform float chroma, radial, flash, impact, fade, desat, heat;
+uniform float chroma, radial, flash, impact, fade, desat, heat, glitch;
 uniform vec2 center;
 uniform vec3 flashColor, impactColor, fadeColor;
 
@@ -57,6 +57,14 @@ float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.545
 void main() {
   vec2 uv = vUv;
   if (heat > 0.001) uv += vec2(sin(uv.y * 42.0 + time * 5.0), cos(uv.x * 31.0 + time * 4.0)) * 0.0016 * heat;
+  // a broken video stream: lines jump sideways, some blocks show another part of the picture
+  float torn = 0.0;
+  if (glitch > 0.01) {
+    float s = mod(floor(time * 24.0), 61.0), row = floor(uv.y * (7.0 + 20.0 * hash(vec2(s, 4.0)))); vec2 cell = floor(uv * vec2(14.0, 8.0));
+    torn = step(1.0 - 0.55 * glitch, hash(vec2(row, s)));
+    uv.x += torn * (hash(vec2(row, s + 3.0)) - 0.5) * 0.2 * glitch;
+    if (hash(cell + s * 0.37) > 1.0 - 0.1 * glitch) uv += (vec2(hash(cell + s), hash(cell.yx + s)) - 0.5) * 0.3;
+  }
   vec2 d = uv - center;
   vec3 col;
   if (radial > 0.002) {
@@ -70,6 +78,7 @@ void main() {
     col.r = mix(col.r, sampleScene(uv + o).r, 0.85);
     col.b = mix(col.b, sampleScene(uv - o).b, 0.85);
   }
+  if (torn > 0.5) { vec2 o = vec2(0.014 * glitch, 0.0); col.r = mix(col.r, sampleScene(uv + o).r, 0.9); col.b = mix(col.b, sampleScene(uv - o).b, 0.9); }
   col *= exposure;
   float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
   col *= mix(shadowTint, highTint, smoothstep(0.0, 0.7, l));
@@ -100,7 +109,7 @@ export class Pipeline {
   readonly fx = {
     chroma: 0, radial: 0, centerX: 0.5, centerY: 0.5, flash: 0, flashColor: new THREE.Color(1, 1, 1),
     /** 0 off, 1 two-tone impact frame, 2 inverted impact frame */
-    impact: 0, impactColor: new THREE.Color('#08101f'), fade: 0, fadeColor: new THREE.Color(0, 0, 0), desat: 0, heat: 0,
+    impact: 0, impactColor: new THREE.Color('#08101f'), fade: 0, fadeColor: new THREE.Color(0, 0, 0), desat: 0, heat: 0, glitch: 0,
   };
   readonly grade = {
     exposure: 1, saturation: 1.08, bloom: 0.55, threshold: 1.0, vignette: 0.42, grain: 0.022,
@@ -141,7 +150,7 @@ export class Pipeline {
       shadowTint: { value: this.grade.shadows }, highTint: { value: this.grade.highlights },
       chroma: { value: 0 }, radial: { value: 0 }, center: { value: new THREE.Vector2(0.5, 0.5) },
       flash: { value: 0 }, flashColor: { value: this.fx.flashColor }, impact: { value: 0 }, impactColor: { value: this.fx.impactColor },
-      fade: { value: 0 }, fadeColor: { value: this.fx.fadeColor }, desat: { value: 0 }, heat: { value: 0 },
+      fade: { value: 0 }, fadeColor: { value: this.fx.fadeColor }, desat: { value: 0 }, heat: { value: 0 }, glitch: { value: 0 },
     });
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.mComp);
     this.quad.frustumCulled = false;
@@ -222,7 +231,7 @@ export class Pipeline {
     u.bloom.value = g.bloom * (this.levels === 3 ? 0.8 : 0.5); u.exposure.value = g.exposure; u.saturation.value = g.saturation;
     u.vignette.value = g.vignette; u.grain.value = g.grain; u.time.value = time % 100; u.aspect.value = this.w / this.h;
     u.chroma.value = f.chroma; u.radial.value = f.radial; u.center.value.set(f.centerX, f.centerY); u.flash.value = f.flash;
-    u.impact.value = f.impact; u.fade.value = f.fade; u.desat.value = f.desat; u.heat.value = f.heat;
+    u.impact.value = f.impact; u.fade.value = f.fade; u.desat.value = f.desat; u.heat.value = f.heat; u.glitch.value = f.glitch;
     this.pass(this.mComp, null);
   }
 }

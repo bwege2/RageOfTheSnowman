@@ -7,6 +7,9 @@ import { BACK, DYN, FRONT, MID, type SpriteBatch } from './sprites.ts';
 import { PALETTE as P, R, rr, rs } from './util.ts';
 
 const TAU = Math.PI * 2, cos = Math.cos, sin = Math.sin;
+/** feet of the flames of an aura, relative to the chest of a standing snowman: x, y, size */
+const LICK: readonly (readonly [number, number, number])[] = [[-0.4, -0.62, 0.5], [0.4, -0.62, 0.5], [-0.36, -0.36, 0.56], [0.36, -0.36, 0.56], [-0.31, -0.06, 0.58], [0.31, -0.06, 0.58],
+  [-0.26, 0.16, 0.6], [0.26, 0.16, 0.6], [-0.2, 0.42, 0.62], [0.2, 0.42, 0.62], [-0.1, 0.6, 0.72], [0.1, 0.6, 0.72], [0, 0.66, 0.8]];
 
 export class Loop implements LoopFx {
   kind: LoopKind;
@@ -73,8 +76,16 @@ export class Loops {
         break;
       }
       case 'rage_aura': case 'ex_aura': {
-        const ex = l.kind === 'ex_aura';
-        for (let i = this.n(l, (ex ? 70 : 60) * pw, dt); i > 0; i--) {
+        const ex = l.kind === 'ex_aura', grow = Math.min(1, t * 7);
+        // tongues that stick to the outline of the three balls; they stand behind him, so his shape stays readable
+        for (let i = 0; i < LICK.length; i++) {
+          const k = LICK[i], w = 0.62 + 0.26 * sin(t * (ex ? 31 : 15) + i * 1.7) + 0.18 * sin(t * (ex ? 47 : 26) + i * 4.1);
+          const q = sp.at(ex ? C.tear : (Math.floor(t * 11) + i) % 3 ? C.flameA : C.flameB, x + k[0], y + k[1], -0.22);
+          q.rot = Math.PI / 2 - k[0] * (ex ? 0.5 : 0.9) + sin(t * 8 + i * 2.1) * (ex ? 0.06 : 0.2); q.pivot = -0.36; q.life = 1; q.e1 = 0;
+          q.w0 = q.w1 = k[2] * w * grow * pw * (ex ? 1.35 : 1.15); q.h0 = q.h1 = k[2] * (ex ? 0.3 : 0.62) * (0.85 + 0.15 * w) * grow * pw * (i % 2 ? 1 : -1);
+          q.a = ex ? P.yellow : P.amber; q.b = q.a; q.o = ex ? P.amber : P.crimson; q.ow = ex ? 0.35 : 0.5; q.core = ex ? 0.22 : 0.42; q.gain = ex ? 2.8 : 2.4; sp.put(DYN);
+        }
+        for (let i = this.n(l, (ex ? 50 : 34) * pw, dt); i > 0; i--) {
           // most licks start at the outline of the body and rise behind it, a few small ones in front
           const front = R() < 0.22, side = R() < 0.5 ? -1 : 1, h = rr(-0.95, 0.75);
           const q = sp.at(ex ? C.tear : R() < 0.6 ? C.flameA : C.tear, x + side * rr(0.3, 0.62) * (h > 0.3 ? 0.75 : 1), y + h, front ? 0.5 : -0.2);

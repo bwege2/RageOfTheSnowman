@@ -17,9 +17,11 @@ This file lists **everything that does not come from Fable**, so that it can be 
 | Ten finishing films (Rage level 3) with their props | `src/render/cine/scripts/*.ts`, `src/render/cine/props.ts` | done |
 | Cover picture and screenshots (posed or taken in the running game, nothing painted over) | `src/dev/poster.ts`, `tools/pagepics.mjs`, `docs/page/` | done |
 | Win pose no. 5 (lounging, head on one hand) | `win.5` in `src/assets/anim/universal.clips.ts`, everything else in that file is from Fable | done |
+| Splat against the wall (like a star, face to the camera) | `wallsplat` in `src/assets/anim/states.clips.ts`, everything else in that file is from Fable | done |
+| Flames around an angry snowman, torn picture of the glitch jokes, direction of the muzzle flash | `rage_aura` and `ex_aura` in `src/assets/vfx/loops.ts`, `glitch` in `src/render/pipeline.ts`, `muzzle` and `rocket_boost` in `src/assets/vfx/recipes.ts` | done |
 | Press photo of every knock-out, coloured difficulty with snowballs | `src/ui/screens/perk.ts`, `src/ui/fightMode.ts`, `src/ui/level.ts`, `src/ui/skin/skin.css` | done |
 | Layout of all screens, combo school, loading snowball | `src/ui/base.css`, `index.html` | done |
-| Small corrections in Fable's files | `src/ui/skin/skin.css` (shop tabs, arrow and row of the presents), `src/assets/snow/face.ts` (bushy eyebrows), `src/assets/costumes.ts` and `src/assets/snowman.ts` (opened up for the boss bodies), `src/assets/vfx/index.ts` and `words.ts` (words can be cleared, are measured, use two lines if they are long and survive camera cuts), `tools/audio/sfx/blocks/hits.js` (perfect parry quieter) | done |
+| Small corrections in Fable's files | `src/ui/skin/skin.css` (shop tabs, arrow and row of the presents), `src/assets/snow/face.ts` (bushy eyebrows), `src/assets/costumes.ts` and `src/assets/snowman.ts` (opened up for the boss bodies), `src/assets/costumes.ts` and `src/assets/vfx/atlas.ts` (labels use the fonts of the game), `src/assets/vfx/index.ts` and `words.ts` (words can be cleared, are measured, use two lines if they are long and survive camera cuts), `tools/audio/sfx/blocks/hits.js` (perfect parry quieter) | done |
 
 ## From Fable 5.2
 

@@ -109,7 +109,8 @@ export class CineKit {
   hide(...list: (THREE.Object3D | undefined)[]): void { for (const o of list) if (o?.visible) { o.visible = false; this.undo(() => { o.visible = true; }); } }
   show(...list: (THREE.Object3D | undefined)[]): void { for (const o of list) if (o) o.visible = true; }
   /** hangs a prop on a fighter (hand, head ...) */
-  attach<T extends THREE.Object3D>(parent: THREE.Object3D, o: T, x = 0, y = 0, z = 0): T { o.position.set(x, y, z); parent.add(o); this.undo(() => o.removeFromParent()); return o; }
+  attach<T extends THREE.Object3D>(parent: THREE.Object3D, o: T, x = 0, y = 0, z = 0): T { o.position.set(x, y, z); parent.add(o); this.hung.add(o); this.undo(() => o.removeFromParent()); return o; }
+  private hung = new Set<THREE.Object3D>();
   /** resizes a piece of a fighter */
   size(o: THREE.Object3D | undefined, s: number): void { if (!o) return; if (!this.sized.has(o)) { this.sized.add(o); this.undo(() => o.scale.set(1, 1, 1)); } o.scale.setScalar(s); }
   private sized = new Set<THREE.Object3D>();
@@ -133,6 +134,7 @@ export class CineKit {
     for (const f of this.undos.reverse()) f(); this.undos = [];
     for (const g of this.ghosts) g.removeFromParent(); // shares its geometry with the fighter
     this.stage.removeFromParent(); freeTree(this.stage);
+    for (const o of this.hung) if (!this.ghosts.includes(o as THREE.Group)) freeTree(o);
   }
 }
 

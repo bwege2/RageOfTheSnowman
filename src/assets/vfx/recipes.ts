@@ -7,7 +7,7 @@ import { BACK, FRONT, MID, type Sprite, type SpriteBatch } from './sprites.ts';
 import type { CellName } from './atlas.ts';
 import { PALETTE as P, R, rr, rs, type Col } from './util.ts';
 
-export interface ScreenCtl { play(kind: number, x: number, y: number, scale: number): void; flash(c: Col, alpha: number, dur: number): void; glitch(x: number, y: number, s: number): void }
+export interface ScreenCtl { play(kind: number, x: number, y: number, scale: number): void; flash(c: Col, alpha: number, dur: number): void; }
 export const SCR = { super: 1, ko: 2, perfect: 3, impact: 4, superhit: 5, rage: 6 } as const;
 
 let sp: SpriteBatch, ch: Chunks, C: Record<CellName, number>, scr: ScreenCtl;
@@ -19,8 +19,8 @@ const cos = Math.cos, sin = Math.sin;
 // ------------------------------------------------------------------------------------------------ building blocks
 
 /** graphic shape that pops for a few frames, white-hot at first */
-function star(layer: number, cell: number, x: number, y: number, z: number, rot: number, w: number, h: number, life: number, a: Col, b: Col, o: Col, ow = 0.6, core = 0.22, flash = 0.03): Sprite {
-  const s = sp.at(cell, x, y, z); s.rot = rot; s.w0 = w * 0.6; s.h0 = h * 0.6; s.w1 = w; s.h1 = h; s.pop = 80; s.life = life;
+function star(layer: number, cell: number, x: number, y: number, z: number, rot: number, w: number, h: number, life: number, a: Col, b: Col, o: Col, ow = 0.6, core = 0.22, flash = 0.03, pivot = 0): Sprite {
+  const s = sp.at(cell, x, y, z); s.rot = rot; s.pivot = pivot; s.w0 = w * 0.6; s.h0 = h * 0.6; s.w1 = w; s.h1 = h; s.pop = 80; s.life = life;
   s.a = a; s.b = b; s.o = o; s.ow = ow; s.core = core; s.gain = 2.8; s.flash = flash; s.eAt = 0.25; s.noise = 0.3; s.end = 0.8;
   sp.put(layer); return s;
 }
@@ -490,7 +490,7 @@ const RECIPES: Record<VfxKind, Recipe> = {
     ring(MID, x, y, z, 0, 0.4 * s, 0.4 * s, 2.6 * s, 2.6 * s, 0.24, P.white, m, P.navy, 0.5);
   },
   muzzle: (x, y, z, ang, s) => {
-    const q = star(FRONT, C.wedge, x, y, z, ang + Math.PI, 1.2 * s, 0.75 * s, 0.09, P.white, P.yellow, P.orange, 0.7, 0.2); q.pivot = 0.42;
+    star(FRONT, C.wedge, x, y, z, ang + Math.PI, 1.2 * s, 0.75 * s, 0.09, P.white, P.yellow, P.orange, 0.7, 0.2, 0.03, 0.42);
     star(FRONT, C.spark4, x, y, z, 0.4, 0.7 * s, 0.7 * s, 0.07, P.white, P.yellow, P.orange, 0.7, 0.2);
     streaks(4, x, y, z, ang, 0.4, 7, 13, 0.3 * s, 0.04 * s, 0.14, P.white, P.amber, P.brown);
     puffs(1, x, y, z, ang, 0.3, 1, 2, 0.12 * s, 0.3 * s, 0.35, P.grey, P.smoke, P.black);
@@ -506,7 +506,7 @@ const RECIPES: Record<VfxKind, Recipe> = {
   },
   rocket_boost: (x, y, z, ang, s) => {
     const b = ang + Math.PI;
-    const q = star(FRONT, C.wedge, x, y, z, ang, 1.5 * s, 0.8 * s, 0.14, P.white, P.amber, P.red, 0.8, 0.25); q.pivot = 0.42;
+    star(FRONT, C.wedge, x, y, z, ang, 1.5 * s, 0.8 * s, 0.14, P.white, P.amber, P.red, 0.8, 0.25, 0.03, 0.42);
     paint(MID, C.spray, x, y, z, b, 1.9 * s, 1.1 * s, 0.26, P.amber, P.red, P.crimson, -0.4);
     ring(MID, x, y, z, ang, 0.2 * s, 0.6 * s, 0.6 * s, 1.8 * s, 0.2, P.white, P.amber, P.crimson, 0.4);
     puffs(5, x, y, z, b, 0.6, 2, 6, 0.25 * s, 0.6 * s, 0.6, P.steel, P.grey, P.smoke);
@@ -548,7 +548,6 @@ const RECIPES: Record<VfxKind, Recipe> = {
     puffs(2, x, y - 0.3, z, Math.PI / 2, 1.5, 1, 3, 0.2 * s, 0.4 * s, 0.35);
   },
   glitch: (x, y, z, _a, s) => {
-    scr.glitch(x, y, s);
     const cols = [P.magenta, P.cyan, P.lime, P.white, P.black];
     for (let i = 0; i < 22; i++) {
       const q = sp.at(i % 4 === 0 ? C.pixels : C.block, x + Math.round(rs() * 5) * 0.16 * s, y + Math.round(rs() * 5) * 0.14 * s, z + 0.05); const w = rr(0.3, 1.2) * s;

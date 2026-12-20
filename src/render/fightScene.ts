@@ -41,7 +41,7 @@ export class FightScene {
   private pctx = [makeCtx(PAL.p1), makeCtx(PAL.p2)] as const;
   private keyOffset = new THREE.Vector3();
   private dark = 0; private darkWant = 0;
-  private flashT = 0; private impactT = 0; private chroma = 0; private radial = 0; private fxX = 0.5; private fxY = 0.5;
+  private flashT = 0; private impactT = 0; private chroma = 0; private radial = 0; private glitch = 0; private fxX = 0.5; private fxY = 0.5;
   private baseExposure = 1; private keyI = 1;
   private pileGeo: THREE.BufferGeometry;
   private pileMat: [THREE.MeshStandardMaterial, THREE.MeshStandardMaterial];
@@ -132,6 +132,7 @@ export class FightScene {
     this.flashT = Math.max(0, this.flashT - real * 7); fx.flash = this.flashT * this.flashT * 0.5 * this.flashes;
     this.impactT = Math.max(0, this.impactT - real * 60); fx.impact = this.flashes > 0.5 && this.impactT > 0 ? (this.impactT > 2.5 ? 2 : 1) : 0;
     this.chroma *= Math.exp(-real * 9); this.radial *= Math.exp(-real * 8);
+    this.glitch *= Math.exp(-real * 5); fx.glitch = this.glitch * (this.flashes > 0.5 ? 1 : 0.3);
     fx.chroma = this.chroma; fx.radial = this.radial; fx.centerX = this.fxX; fx.centerY = this.fxY;
     // the sun gets hotter the more it loses: the stage melts along, the air only starts to shimmer later
     const boss = this.views.findIndex((v) => v.def.boss === 'sun'), lost = boss < 0 ? 0 : 1 - Math.max(0, w.f[boss].hp) / this.views[boss].def.maxHp, warm = this.opts.heat ?? 0;
@@ -139,6 +140,14 @@ export class FightScene {
   }
   render(time: number): void { this.pipeline.render(this.scene, this.camera.cam, time); }
 
+  /** comic word in a fight: never under the health bars, never cut off at the edge of the picture */
+  private shout(text: string, x: number, y: number, z: number, scale: number, dir = 1): void {
+    const cam = this.camera.cam, q = this.vfx.wordSize?.(text) ?? { w: 0.55, h: 0.2 }, w = q.w * scale, h = q.h * scale + w * 0.08;
+    v3.set(x, y, z).project(cam); const ax = v3.x, ay = v3.y; v3.set(x + w, y + h, z).project(cam); const hw = Math.abs(v3.x - ax), hh = Math.abs(v3.y - ay);
+    const into = (p: number, a: number, b: number) => (a > b ? (a + b) / 2 : Math.max(a, Math.min(b, p)));
+    if (hw > 0 && hh > 0) { x += ((into(ax, hw - 0.97, 0.97 - hw) - ax) / hw) * w; y += ((into(ay, hh - 0.8, 0.62 - hh) - ay) / hh) * h; }
+    this.vfx.word(text, { x, y, z, dir, scale });
+  }
   private center(x: number, y: number) { v3.set(x, y, 0).project(this.camera.cam); this.fxX = v3.x * 0.5 + 0.5; this.fxY = v3.y * 0.5 + 0.5; }
   /** two-tone impact frames */
   private impactFrames(n: number, color = 0x08101f) { this.impactT = n; this.pipeline.fx.impactColor.setHex(color); }
@@ -257,12 +266,16 @@ export class FightScene {
   private auras(w: World, dt: number) {
     for (const f of w.f) {
       const i = f.id, v = this.views[i], alive = f.hp > 0 && w.phase !== 'over', d = this.views[i].def;
-      const mid = f.y + 1;
+      const mid = f.y + 1, mv0 = f.state === 'attack' ? d.moves[f.slot!] : undefined;
+      if (d.boss === 'sun') (v.body.root.userData as { setGreen?(n: number): void }).setGreen?.(f.g1 > 0 && alive ? 1 : 0);
+      // the rocket on the back burns as long as it pushes
+      const jet = f.state === 'attack' && !!f.slot && d.loadout.back === 'rocket' && !!mv0 && mv0.id.startsWith('k.rocket') && f.mt >= mv0.first - 3 && f.mt <= mv0.last && v.nozzle.lengthSq() > 0;
+      this.loop(`jet${i}`, 'rocket_trail', jet, v.nozzle.x, v.nozzle.y, f.facing, 1);
       this.loop(`rage${i}`, 'rage_aura', alive && f.hp < d.maxHp * 0.25 && f.state !== 'cine', f.x, mid, f.facing, 0.8);
       this.loop(`parry${i}`, 'parry_shield', f.state === 'parry' || f.state === 'parryhit', f.x + f.facing * 0.5, mid + 0.1, f.facing, 1);
       this.loop(`steam${i}`, 'burnout_steam', f.burnout > 0 && alive, f.x, f.y + 1.7, f.facing, 1);
       this.loop(`dizzy${i}`, 'dizzy', f.state === 'dizzy', v.headPos.x, v.headPos.y + 0.3, f.facing, 1);
-      const mv = f.state === 'attack' ? d.moves[f.slot!] : undefined;
+      const mv = mv0;
       this.loop(`ex${i}`, 'ex_aura', !!mv && f.overdrive && f.mt <= mv.last + 4, f.x, mid, f.facing, 1);
       this.loop(`imp${i}`, 'impact_aura', !!mv && (f.slot === 'impact' || f.slot === 'reversal') && f.mt <= mv.last, f.x, mid, f.facing, Math.min(1, f.mt / 14));
       this.loop(`flame${i}`, 'flame', !!mv && mv.id.startsWith('h.chili') && f.mt >= mv.first - 2 && f.mt <= mv.last, v.headPos.x + f.facing * 0.25, v.headPos.y - 0.02, f.facing, f.overdrive ? 1.4 : 1);
@@ -292,7 +305,9 @@ export class FightScene {
         V.spawn(e.fx, { x: e.x, y: e.y, z: 0.35, dir: e.dir, angle: e.launch ? 0.9 : 0, scale: s });
         V.spawn('snow_burst', { x: e.x, y: e.y, z: 0.2, dir: e.dir, angle: e.launch ? 0.8 : 0.15, scale: 0.45 + Math.min(1.1, e.dmg / 1100) });
         // above the head: the face of the one who was hit is the best part
-        if (e.word) V.word(e.word, { x: v.headPos.x + e.dir * 0.12, y: Math.max(e.y + 0.45, v.headPos.y + v.body.dims.headR * v.scale + 0.3), z: 0.6, dir: e.dir, scale: 0.74 + e.str * 0.11 });
+        if (e.word) this.shout(e.word, v.headPos.x + e.dir * 0.12, Math.max(e.y + 0.45, v.headPos.y + v.body.dims.headR * v.scale + 0.3), 0.6, 0.74 + e.str * 0.11, e.dir);
+        // he never lets go of money, except like this
+        if (e.word === 'JACKPOT!' || (v.def.boss === 'ruprecht' && e.str >= 3)) { V.spawn('coins', { x: e.x, y: e.y, z: 0.4, dir: e.dir, scale: e.counter ? 1.5 : 1 }); audio.sfx('ui_coal', { x: e.x, gain: 0.7 }); }
         if (e.counter) { V.spawn(e.counter === 2 ? 'punish' : 'counter', { x: e.x, y: e.y, z: 0.4, dir: e.dir, scale: 1 }); audio.sfx(e.counter === 2 ? 'punish' : 'counter', { x: e.x }); }
         audio.sfx(e.sfx, { x: e.x }); if (e.sfx.startsWith('hit_') && e.str >= 3) audio.sfx('hit_heavy', { x: e.x, gain: 0.5, pitch: 0.94 });
         audio.sfx('snow_chunk', { x: e.x, gain: 0.25 + e.str * 0.14, pitch: 1.25 - e.str * 0.08 });
@@ -315,9 +330,9 @@ export class FightScene {
         if (s.sfx) audio.sfx(s.sfx, { x: e.x, gain: e.s === 'land' ? 0.7 : 1 });
         if (e.s === 'down' || e.s === 'slam' || e.s === 'bounce') C.shake(e.s === 'down' ? 0.22 * pow : 0.42, 0, -1);
         if (e.s === 'wall') { C.shake(0.6, Math.sign(e.x)); C.zoom(0.4); this.stage.react('heavy', e.x); }
-        if (e.s === 'guardbreak') { C.shake(0.6); C.zoom(0.7); V.word('CRACK!', { x: e.x, y: 1.8, z: 0.6, dir: 1, scale: 1.1 }); }
+        if (e.s === 'guardbreak') { C.shake(0.6); C.zoom(0.7); this.shout('CRACK!', e.x, 1.8, 0.6, 1.1); }
         if (e.s === 'burnout') { C.shake(0.35); audio.announce('meltdown'); }
-        if (e.s === 'rage') { this.views[e.who].flashNow(0xff5a1f, 1); V.word('RAGE!', { x: e.x, y: e.y + 1.1, z: 0.5, dir: 1, scale: 0.9 }); }
+        if (e.s === 'rage') { this.views[e.who].flashNow(0xff5a1f, 1); this.shout('RAGE!', e.x, e.y + 1.1, 0.5, 0.9); }
         if (e.s === 'revive') { C.zoom(1); this.flashT = 1; }
         break;
       }
@@ -325,7 +340,7 @@ export class FightScene {
         const c = e.cue;
         if (c.sfx) audio.sfx(c.sfx, { x: e.x }); if (c.vfx) V.spawn(c.vfx, { x: e.x, y: e.y, z: 0.2, dir: e.dir, scale: c.scale ?? 1, angle: c.angle });
         if (c.voice && (c.voice !== 'effort_light' || Math.random() < 0.45) && (c.voice !== 'effort_heavy' || Math.random() < 0.8)) this.voice(e.who, c.voice, e.x, c.voice === 'super' || c.voice === 'taunt');
-        if (c.word) V.word(c.word, { x: e.x, y: e.y + 0.5, z: 0.5, dir: e.dir, scale: 1 });
+        if (c.word) this.shout(c.word, e.x, e.y + 0.5, 0.5, 1, e.dir);
         break;
       }
       case 'flash': {
@@ -340,7 +355,11 @@ export class FightScene {
       case 'pile': this.addPile(e, w.piles.find((p) => p.uid === e.uid)?.owner ?? 0); break;
       case 'pickup': V.spawn('snow_pickup', { x: e.x, y: 0.4, z: 0.2, dir: w.f[e.who].facing, scale: 0.8 + e.amt / 1500 }); audio.sfx('snow_pickup', { x: e.x }); this.views[e.who].heal(Math.min(1, e.amt / 1200)); break;
       case 'proj': {
-        if (e.what === 'spawn') break;
+        if (e.what === 'spawn') {
+          const v = this.views[e.by], m = e.id === 'carrot' ? v.muzzle : e.id === 'elf' || e.id === 'mortar' ? v.nozzle : null;
+          if (m && m.lengthSq() > 0) V.spawn('muzzle', { x: m.x, y: m.y, z: 0.35, dir: w.f[e.by].facing, angle: e.id === 'carrot' ? 0 : 1.1, scale: e.id === 'carrot' ? 0.9 : 1.3 });
+          break;
+        }
         const big = (e.blast ?? 0) > 0.9;
         if (e.what === 'reflect') { V.spawn('armor', { x: e.x, y: e.y, z: 0.3, dir: w.f[e.by].facing, scale: 1 }); audio.sfx('hit_bat', { x: e.x }); C.shake(0.25); break; }
         if (e.what === 'clash') { V.spawn('snowball_hit', { x: e.x, y: e.y, z: 0.2, dir: 1, scale: 1 }); audio.sfx('snowball_hit', { x: e.x }); break; }
@@ -369,20 +388,24 @@ export class FightScene {
   private trait(e: Extract<GameEvent, { e: 'trait' }>, w: World): void {
     const f = w.f[e.who], v = this.views[e.who], V = this.vfx, x = f.x, up = v.headPos.y || 1.7, n = e.v ?? 0;
     const data = v.body.root.userData as { setPhase?(n: number): void; setDrunk?(n: number): void };
-    const over = (word: string, s = 0.9) => V.word(word, { x, y: up + 0.45, z: 0.5, dir: 1, scale: s });
+    // most of these come with a speech bubble above the head: the word stands in front of the belly
+    const over = (word: string, s = 0.9) => this.shout(word, x, up * 0.42, 0.75, s);
     switch (e.id) {
       case 'phase':
         data.setPhase?.(n); v.flashNow(0xff7a1e, 1); this.camera.shake(0.8); this.camera.zoom(1.2); this.flashT = 0.8; this.center(x, 1.1); this.radial = 0.2; this.darkWant = 0.6; setTimeout(() => { if (this.darkWant === 0.6) this.darkWant = 0; }, 700);
         V.spawn('rage_on', { x, y: 1, z: 0.3, dir: f.facing, scale: 1.6 }); audio.sfx('rage_on', { x }); audio.sfx(v.def.boss === 'sun' ? 'sun_flare' : 'sleigh_bells', { x }); this.voice(e.who, 'super', x, true); this.stage.react('super', x); break;
       case 'drink': data.setDrunk?.(Math.min(1, ++this.sips * 0.34)); V.spawn('splash_wine', { x: x + f.facing * 0.3, y: up, z: 0.3, dir: f.facing, scale: 0.8 }); audio.sfx('gulp', { x }); setTimeout(() => { V.spawn('burp', { x: v.headPos.x + f.facing * 0.3, y: v.headPos.y, z: 0.3, dir: f.facing, scale: 1 }); audio.sfx('burp', { x }); }, 520); break;
       case 'stagger': v.tilt = (f.pushD > 0 ? 1 : -1) * 15; if (Math.random() < 0.3) audio.sfx('burp', { x, gain: 0.5 }); break;
-      case 'glitch': V.spawn('glitch', { x: n, y: 1, z: 0.3, dir: 1, scale: 1 }); V.spawn('glitch', { x, y: 1, z: 0.3, dir: 1, scale: 1 }); audio.sfx('glitch', { x }); break;
-      case 'lag': over('LAG…'); audio.sfx('modem', { x, gain: 0.7 }); break;
-      case 'lag_end': V.spawn('teleport', { x: n, y: 1, z: 0.2, dir: 1, scale: 1 }); V.spawn('teleport', { x, y: 1, z: 0.2, dir: 1, scale: 1 }); audio.sfx('glitch', { x }); break;
+      case 'glitch': this.glitch = 1; V.spawn('glitch', { x: n, y: 1, z: 0.3, dir: 1, scale: 1 }); V.spawn('glitch', { x, y: 1, z: 0.3, dir: 1, scale: 1 }); audio.sfx('glitch', { x }); break;
+      case 'lag': this.glitch = 0.7; over('LAG…'); audio.sfx('modem', { x, gain: 0.7 }); break;
+      case 'lag_end': this.glitch = 0.9; V.spawn('teleport', { x: n, y: 1, z: 0.2, dir: 1, scale: 1 }); V.spawn('teleport', { x, y: 1, z: 0.2, dir: 1, scale: 1 }); audio.sfx('glitch', { x }); break;
       case 'burrow': V.spawn('snow_land', { x, y: 0, z: 0.2, dir: 1, scale: 1.4 }); V.spawn('snow_burst', { x, y: 0.3, z: 0.2, dir: 1, angle: 1.5, scale: 1.2 }); break;
       case 'market': V.spawn(n > 0 ? 'money_up' : 'money_down', { x, y: up + 0.2, z: 0.4, dir: 1, scale: 1 }); audio.sfx(n > 0 ? 'money_up' : 'money_down', { x }); over(`${n > 0 ? '+' : '−'}${Math.abs((n / v.def.maxHp) * 100).toFixed(1)} %`, 0.8); break;
       case 'followers': v.grow = 1 + n * 0.018; V.spawn('hearts', { x, y: up, z: 0.4, dir: 1, scale: 0.8 }); V.spawn('flash_photo', { x: x + f.facing * 0.5, y: up, z: 0.4, dir: f.facing, scale: 0.7 }); audio.sfx('phone_ding', { x }); over(`+${n}k`, 0.7); break;
       case 'manager': audio.sfx('printer', { x }); break;
+      // the summit likes it
+      case 'greenwash': V.spawn('greenwash', { x, y: 1.15, z: 0.35, dir: f.facing, scale: 1 }); audio.sfx('stamp', { x }); audio.sfx('glue_stretch', { x, gain: 0.7 }); over('CO₂ NEUTRAL*'); this.crowdSays('crowd_cheer', 0.7, 1); break;
+      case 'greenwash_off': V.spawn('greenwash', { x, y: 1.15, z: 0.35, dir: -f.facing, scale: n ? 1 : 0.6 }); audio.sfx(n ? 'record_scratch' : 'nose_pop', { x, gain: 0.8 }); over('*BY 2085', 0.75); break;
       case 'bite': audio.sfx('bite', { x }); V.spawn('heal', { x, y: 1.2, z: 0.3, dir: 1, scale: 0.6 }); break;
       case 'lunch': audio.sfx('whistle', { x }); break;
       case 'lunch_interrupted': V.spawn('scream', { x: v.headPos.x, y: up, z: 0.4, dir: f.facing, scale: 1 }); audio.sfx('scream', { x }); this.camera.shake(0.4); break;
@@ -404,7 +427,7 @@ export class FightScene {
     for (const m of this.haz.values()) m.removeFromParent(); this.haz.clear();
     this.views?.forEach((v) => v.dispose()); this.vfx.clear(); (this.vfx as VfxSystem & { dispose?(): void }).dispose?.(); this.darkWant = this.dark = 0;
     if (this.stage) { this.stage.group.removeFromParent(); this.stage.key.target.removeFromParent(); this.stage.dispose(); }
-    const fx = this.pipeline.fx; fx.flash = fx.impact = fx.chroma = fx.radial = fx.heat = 0; audio.stopLoops();
+    const fx = this.pipeline.fx; fx.flash = fx.impact = fx.chroma = fx.radial = fx.heat = fx.glitch = 0; audio.stopLoops();
   }
 }
 
