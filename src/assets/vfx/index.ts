@@ -94,7 +94,8 @@ export function createVfx(): VfxSystemX {
       spawn(kind, o.x, o.y, o.z ?? 0.4, Math.atan2(Math.sin(a), dir * Math.cos(a)), scale, o.color === undefined ? null : hxTo(tint, o.color), dir);
     },
     hush() { words.hush(); },
-    word(text: string, o: VfxOpts) { words.show(text, o.x, o.y, o.z ?? 0.6, o.dir ?? 1, o.scale ?? 1, o.color); },
+    wordSize(text: string) { return words.size(text); },
+    word(text: string, o: VfxOpts) { words.show(text, o.x, o.y, o.z ?? 0.6, o.dir ?? 1, o.scale ?? 1, o.color, o.age); },
     loop(kind: LoopKind): LoopFx { return loops.create(kind); },
     update(dt: number, camera: THREE.Camera) {
       if (warm > 0 && --warm === 0) setWarm(false);

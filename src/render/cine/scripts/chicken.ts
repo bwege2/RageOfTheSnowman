@@ -50,7 +50,7 @@ const s: CineScript = {
     }
     k.on(182, () => k.sfx('whistle', { pitch: 0.6 }));
     k.on(188, () => { k.dark(0); k.sfx('hit_squeak', { pitch: 0.36 }); k.sfx('super_hit'); k.sfx('explosion'); k.sfx('ground_bounce'); k.vfx('super_hit', 0.62, 0.8, { scale: 2.4 }); k.vfx('snow_land', 0.62, 0.05, { scale: 3 }); k.vfx('confetti', 0.62, 2.2, { scale: 1.6 }); k.shake(1); k.word('SQUEEEAK!', 0.5, 3.2, 2); });
-    k.on(212, () => k.word('NOW WITH 99% DAMAGE!', 0.4, 2.9, 1.6)); k.on(226, () => k.sfx('hit_squeak', { pitch: 0.5, gain: 0.5 }));
+    k.on(212, () => k.word('NOW WITH 99% DAMAGE!', 0.4, 0.3, 1.5)); k.on(226, () => k.sfx('hit_squeak', { pitch: 0.5, gain: 0.5 }));
   },
 };
 export default s;

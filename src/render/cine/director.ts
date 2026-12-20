@@ -61,12 +61,37 @@ export class CineKit {
   /** script x -> world x */
   wx(x: number): number { return this.cx + x * this.dir; }
   vfx(kind: Parameters<FightScene['vfx']['spawn']>[0], x: number, y: number, o: { z?: number; scale?: number; dir?: number; angle?: number } = {}): void { this.scene.vfx.spawn(kind, { x: this.wx(x), y, z: o.z ?? 0.4, dir: (o.dir ?? 1) * this.dir, scale: o.scale, angle: o.angle }); }
-  /** what the camera shows at the moment, filled in by the director */
-  view = { x: 0, y: 1.1, z: 0, dist: 4.6, pitch: 0, fov: 32 };
-  /** comic word; moves into the picture by itself if it would be cut off */
-  word(text: string, x: number, y: number, scale = 1, z = 0.6): void {
-    const v = this.view, h = Math.tan((v.fov * Math.PI) / 360) * Math.max(0.6, v.dist - z + v.z), w = (h * 16) / 9, s = Math.min(scale * h * 0.85, (w * 1.7) / (text.length * 0.2)), top = v.y + Math.tan((v.pitch * Math.PI) / 180) * (z - v.z) + h * 0.95 - 0.36 * s, side = Math.max(0, w - text.length * 0.1 * s);
-    this.scene.vfx.word(text, { x: this.wx(Math.max(v.x - side, Math.min(v.x + side, x))), y: Math.min(y, top), z, dir: 1, scale: s });
+  /** the camera of this film, filled in by the director */
+  film: CamKey[] = [];
+  private said: { text: string; x: number; y: number; z: number; w: number; h: number; s: number; t: number }[] = [];
+  /** what the camera shows at tick t on the plane z: centre and half size */
+  private frame(t: number, z: number): { x: number; y: number; w: number; h: number } {
+    const v = lens(this.film, t), h = Math.tan((v.fov * Math.PI) / 360) * Math.max(0.6, v.dist - z + v.z);
+    return { x: v.x + Math.tan((v.yaw * Math.PI) / 180) * (z - v.z), y: v.y + Math.tan((v.pitch * Math.PI) / 180) * (z - v.z), w: (h * 16) / 9, h };
+  }
+  /** comic word; moves by itself so that it is not cut off (also not by a camera that comes closer) and does not cover the word before it */
+  word(text: string, x: number, y: number, scale = 1, z = 0.6): void { this.put(text, x, y, z, scale * this.frame(this.t, z).h * 0.85, this.t); }
+  private put(text: string, x: number, y: number, z: number, size: number, since: number): void {
+    const cut = this.film.find((c) => c.f > this.t && c.e === 'cut')?.f ?? Infinity; let L = -99, R = 99, B = -99, T = 99, H = 99;
+    for (const d of [0, 8, 16, 24, 32]) {
+      if (d && this.t + d >= cut) break;
+      // a word rises by 0.1 m while it can be read, and it stands a little crooked
+      const v = this.frame(this.t + d, z); L = Math.max(L, v.x - v.w * 0.95); R = Math.min(R, v.x + v.w * 0.95); B = Math.max(B, v.y - v.h * 0.95); T = Math.min(T, v.y + v.h * 0.93 - 0.1); H = Math.min(H, v.h);
+    }
+    const q = this.scene.vfx.wordSize?.(text) ?? { w: 0.55, h: 0.2 }, s = Math.min((size * H) / this.frame(this.t, z).h, ((R - L) * 0.47) / q.w, ((T - B) * 0.4) / q.h), w = q.w * s * 1.04, h = q.h * s + q.w * s * 0.1;
+    const into = (p: number, a: number, b: number) => (a > b ? (a + b) / 2 : Math.max(a, Math.min(b, p)));
+    x = into(x, L + w, R - w); y = into(y, B + h, T - h);
+    this.said = this.said.filter((o) => this.t - o.t < 40 && this.t >= o.t);
+    for (const o of this.said) if (Math.abs(o.x - x) < o.w + w && Math.abs(o.y - y) < o.h + h) {
+      const below = o.y - o.h - h, above = o.y + o.h + h;
+      if (below >= B + h) y = below; else if (above <= T - h) y = above; else { this.scene.vfx.hush?.(); this.said = []; break; }
+    }
+    this.said.push({ text, x, y, z, w, h, s, t: since }); this.scene.vfx.word(text, { x: this.wx(x), y, z, dir: 1, scale: s, age: (this.t - since) / 60 });
+  }
+  /** camera cut at tick `at`: words that have just appeared stay where they are in the picture, like a subtitle; the others go */
+  carry(at: number): void {
+    const old = this.said.filter((o) => this.t - o.t < 26 && this.t >= o.t); this.said = []; this.scene.vfx.hush?.();
+    for (const o of old) { const a = this.frame(at - 0.01, o.z), b = this.frame(this.t, o.z), k = b.h / a.h; this.put(o.text, b.x + (o.x - a.x) * k, b.y + (o.y - a.y) * k, o.z, o.s * k, o.t); }
   }
   /** where a fighter stands right now, in script coordinates */
   at(v: FighterView): { x: number; y: number; z: number } { const o = v.override; return { x: ((o?.x ?? this.cx) - this.cx) * this.dir, y: o?.y ?? 0, z: o?.z ?? 0 }; }
@@ -121,6 +146,12 @@ function at<K extends { f: number; e?: CineEase }>(keys: K[], t: number): [K, K,
 }
 const num = (a: number | undefined, b: number | undefined, d: number, u: number) => { const x = a ?? d, y = b ?? d; return x + (y - x) * u; };
 
+/** where the camera of a film is at tick t */
+const lens = (keys: CamKey[], t: number) => {
+  const [a, b, u] = at(keys, t);
+  return { x: num(a.x, b.x, 0, u), y: num(a.y, b.y, 1.1, u), z: num(a.z, b.z, 0, u), dist: num(a.dist, b.dist, 4.6, u), yaw: num(a.yaw, b.yaw, 0, u), pitch: num(a.pitch, b.pitch, 2, u), roll: num(a.roll, b.roll, 0, u), fov: num(a.fov, b.fov, 32, u), cut: a.e === 'cut' ? a.f : -1 };
+};
+
 function fill(s: CineScript): CineScript {
   let c: CamKey = { f: 0, x: 0, y: 1.1, z: 0, dist: 4.6, yaw: 0, pitch: 2, roll: 0, fov: 32 };
   const actor = (keys: ActorKey[], home: number): ActorKey[] => {
@@ -165,11 +196,9 @@ export class Director {
     }
     const k = this.k, s = this.s!;
     this.shown = Math.max(c.t, 0); k.next(this.shown, dt, time);
-    const [a, b, u] = at(s.cam, k.t), d = { x: 0, y: 1.1, z: 0, dist: 4.6, yaw: 0, pitch: 2, roll: 0, fov: 32 };
-    const yaw = num(a.yaw, b.yaw, d.yaw, u);
-    Object.assign(k.view, { x: num(a.x, b.x, 0, u), y: num(a.y, b.y, 0, u), z: num(a.z, b.z, 0, u), dist: num(a.dist, b.dist, 0, u), pitch: num(a.pitch, b.pitch, 0, u), fov: num(a.fov, b.fov, 32, u) });
-    if (a.e === 'cut' && k.hit(a.f)) this.sc.vfx.hush?.();
-    this.sc.camera.hold({ x: k.wx(num(a.x, b.x, d.x, u)), y: num(a.y, b.y, d.y, u), z: num(a.z, b.z, d.z, u), dist: num(a.dist, b.dist, d.dist, u), yaw: yaw * k.dir, pitch: num(a.pitch, b.pitch, d.pitch, u), roll: num(a.roll, b.roll, d.roll, u) * k.dir, fov: num(a.fov, b.fov, d.fov, u) });
+    const c0 = lens(s.cam, k.t); k.film = s.cam;
+    if (c0.cut > 0 && k.hit(c0.cut)) k.carry(c0.cut); else if (!k.t) this.sc.vfx.hush?.();
+    this.sc.camera.hold({ x: k.wx(c0.x), y: c0.y, z: c0.z, dist: c0.dist, yaw: c0.yaw * k.dir, pitch: c0.pitch, roll: c0.roll * k.dir, fov: c0.fov });
     this.actor(k, s.a, -0.62, k.attacker, 1); this.actor(k, s.d, 0.62, k.victim, -1);
     s.fx?.(k);
   }

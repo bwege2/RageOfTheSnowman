@@ -14,31 +14,43 @@ void main() {
 const FONT = '"Impact", "Haettenschweiler", "Arial Black", "Anton", "League Gothic", "DejaVu Sans Condensed", "Liberation Sans Narrow", "Arial Narrow", sans-serif';
 const CW = 512, CH = 256, POOL = 5, CACHE = 28, LIFE = 0.72;
 
-interface Entry { tex: THREE.CanvasTexture; used: number }
+/** w, h: half size of the painted text on the 2 x 1 plane */
+interface Entry { tex: THREE.CanvasTexture; used: number; w: number; h: number }
+const SIZE = 0.58;
 interface Word { mesh: THREE.Mesh; u: { map: { value: THREE.Texture | null }; uAlpha: { value: number }; uFlash: { value: number } }; age: number; x: number; y: number; z: number; dir: number; scale: number; tilt: number; on: boolean }
 
 function hashStr(s: string): number { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 
-function draw(text: string, color: number | undefined): THREE.CanvasTexture {
+/** one long line would be shrunk until nobody can read it: two lines instead */
+function split(s: string): string[] {
+  if (s.length < 11 || !s.trim().includes(' ')) return [s];
+  const mid = (s.length - 1) / 2; let best = -1;
+  for (let i = 0; i < s.length; i++) if (s[i] === ' ' && (best < 0 || Math.abs(i - mid) < Math.abs(best - mid))) best = i;
+  return [s.slice(0, best), s.slice(best + 1)];
+}
+
+function draw(text: string, color: number | undefined): Omit<Entry, 'used'> {
   const c = document.createElement('canvas'); c.width = CW; c.height = CH;
   const g = c.getContext('2d')!;
   let h = hashStr(text);
   const rnd = () => { h = Math.imul(h ^ (h >>> 15), 2246822507) + 0x9e3779b9 >>> 0; return h / 4294967296; };
-  let px = 150;
+  const lines = split(text.toUpperCase());
+  let px = lines.length > 1 ? 104 : 150;
   const font = () => { g.font = `italic 900 ${px}px ${FONT}`; };
   font();
-  const chars = [...text.toUpperCase()];
-  const gap = 5;
-  let widths = chars.map((ch) => g.measureText(ch).width + gap), total = widths.reduce((a, b) => a + b, 0);
+  const gap = 5, sum = (l: number[]) => l.reduce((a, b) => a + b, 0), measure = () => lines.map((l) => [...l].map((ch) => g.measureText(ch).width + gap));
+  let widths = measure(), total = Math.max(...widths.map(sum));
   const max = CW - 96;
-  if (total > max) { px = Math.max(40, Math.floor(px * max / total)); font(); widths = chars.map((ch) => g.measureText(ch).width + gap); total = widths.reduce((a, b) => a + b, 0); }
+  if (total > max) { px = Math.max(40, Math.floor(px * max / total)); font(); widths = measure(); total = Math.max(...widths.map(sum)); }
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.miterLimit = 2;
   const base = color === undefined ? null : new THREE.Color(color);
   const top = base ? `#${base.clone().lerp(new THREE.Color(0xffffff), 0.55).getHexString()}` : '#fff36b';
   const bot = base ? `#${base.getHexString()}` : '#ff6a1a';
-  const pos: [number, number, number][] = [];
-  let x = CW / 2 - total / 2;
-  chars.forEach((_, i) => { pos.push([x + widths[i] / 2, CH / 2 + (rnd() - 0.5) * px * 0.14 + 4, (rnd() - 0.5) * 0.2]); x += widths[i]; });
+  const pos: [number, number, number][] = [], chars: string[] = [];
+  lines.forEach((l, n) => {
+    let x = CW / 2 - sum(widths[n]) / 2; const y = CH / 2 + (n - (lines.length - 1) / 2) * px * 0.98;
+    [...l].forEach((ch, i) => { chars.push(ch); pos.push([x + widths[n][i] / 2, y + (rnd() - 0.5) * px * 0.14 + 4, (rnd() - 0.5) * 0.2]); x += widths[n][i]; });
+  });
   const each = (fn: (ch: string) => void, dx = 0, dy = 0) => chars.forEach((ch, i) => { g.save(); g.translate(pos[i][0] + dx, pos[i][1] + dy); g.rotate(pos[i][2]); fn(ch); g.restore(); });
   const ow = Math.max(14, px * 0.2);
   // hard drop shadow and heavy outline first, for the whole word, so that no letter cuts into its neighbour
@@ -54,7 +66,7 @@ function draw(text: string, color: number | undefined): THREE.CanvasTexture {
   });
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace; t.premultiplyAlpha = true; t.anisotropy = 4; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter;
-  return t;
+  return { tex: t, w: (total + ow * 1.5) / CW, h: (px * ((lines.length - 1) * 0.98 + 0.92) + ow * 1.5) / CW };
 }
 
 export class Words {
@@ -78,7 +90,10 @@ export class Words {
     }
   }
 
-  show(text: string, x: number, y: number, z: number, dir: number, scale: number, color?: number): void {
+  /** half width and half height of a word at scale 1, in metres */
+  size(text: string): { w: number; h: number } { const e = this.entry(text); return { w: e.w * SIZE, h: e.h * SIZE }; }
+
+  private entry(text: string, color?: number): Entry {
     const key = color === undefined ? text : `${text}|${color}`;
     let e = this.cache.get(key);
     if (!e) {
@@ -87,13 +102,17 @@ export class Words {
         for (const [k, v] of this.cache) if (v.used < t) { t = v.used; old = k; }
         const o = this.cache.get(old); if (o && !this.pool.some((w) => w.on && w.u.map.value === o.tex)) { o.tex.dispose(); this.cache.delete(old); }
       }
-      e = { tex: draw(text, color), used: 0 }; this.cache.set(key, e);
+      e = { ...draw(text, color), used: 0 }; this.cache.set(key, e);
     }
-    e.used = ++this.tick;
+    e.used = ++this.tick; return e;
+  }
+
+  show(text: string, x: number, y: number, z: number, dir: number, scale: number, color?: number, age = 0): void {
+    const e = this.entry(text, color);
     let w = this.pool.find((p) => !p.on);
     if (!w) { w = this.pool[this.next]; this.next = (this.next + 1) % POOL; }
-    w.on = true; w.age = 0; w.x = x; w.y = y; w.z = z; w.dir = dir || 1; w.scale = scale; w.tilt = ((hashStr(text) + this.tick * 7919) % 100 / 100 - 0.5) * 0.3;
-    w.u.map.value = e.tex; w.mesh.visible = true;
+    w.on = true; w.age = age; w.x = x; w.y = y; w.z = z; w.dir = dir || 1; w.scale = scale; w.tilt = ((hashStr(text) + this.tick * 7919) % 100 / 100 - 0.5) * 0.3;
+    w.u.map.value = e.tex; w.mesh.visible = true; w.mesh.name = text; w.mesh.userData.w = e.w; w.mesh.userData.h = e.h;
     this.place(w, null);
   }
 
@@ -106,7 +125,7 @@ export class Words {
     const out = Math.max(0, (t - 0.46) / (LIFE - 0.46)), o2 = out * out;
     const sh = Math.exp(-t * 13) * 0.07 * w.scale, f = Math.floor(t * 60 + 0.5);
     const jx = Math.sin(f * 12.9898) * sh, jy = Math.cos(f * 78.233) * sh;
-    const s = 0.58 * w.scale * pop * (1 - o2 * 0.35);
+    const s = SIZE * w.scale * pop * (1 - o2 * 0.35);
     w.mesh.position.set(w.x + jx + w.dir * o2 * 0.5, w.y + jy + 0.07 * Math.min(t * 3, 1) + o2 * 0.55, w.z);
     w.mesh.scale.set(s, s, s);
     if (cam) w.mesh.quaternion.copy(cam.quaternion);

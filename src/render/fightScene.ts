@@ -291,7 +291,8 @@ export class FightScene {
         v.hit(e, vic);
         V.spawn(e.fx, { x: e.x, y: e.y, z: 0.35, dir: e.dir, angle: e.launch ? 0.9 : 0, scale: s });
         V.spawn('snow_burst', { x: e.x, y: e.y, z: 0.2, dir: e.dir, angle: e.launch ? 0.8 : 0.15, scale: 0.45 + Math.min(1.1, e.dmg / 1100) });
-        if (e.word) V.word(e.word, { x: e.x - e.dir * 0.2, y: e.y + 0.45, z: 0.6, dir: e.dir, scale: 0.8 + e.str * 0.12 });
+        // above the head: the face of the one who was hit is the best part
+        if (e.word) V.word(e.word, { x: v.headPos.x + e.dir * 0.12, y: Math.max(e.y + 0.45, v.headPos.y + v.body.dims.headR * v.scale + 0.3), z: 0.6, dir: e.dir, scale: 0.74 + e.str * 0.11 });
         if (e.counter) { V.spawn(e.counter === 2 ? 'punish' : 'counter', { x: e.x, y: e.y, z: 0.4, dir: e.dir, scale: 1 }); audio.sfx(e.counter === 2 ? 'punish' : 'counter', { x: e.x }); }
         audio.sfx(e.sfx, { x: e.x }); if (e.sfx.startsWith('hit_') && e.str >= 3) audio.sfx('hit_heavy', { x: e.x, gain: 0.5, pitch: 0.94 });
         audio.sfx('snow_chunk', { x: e.x, gain: 0.25 + e.str * 0.14, pitch: 1.25 - e.str * 0.08 });

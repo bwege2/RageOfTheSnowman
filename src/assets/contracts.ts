@@ -198,6 +198,8 @@ export interface VfxOpts {
   angle?: number;
   scale?: number;
   color?: number;
+  /** seconds that are already over (a comic word that stays in the picture across a camera cut) */
+  age?: number;
 }
 
 /** Effects that stay attached and are updated every frame until stopped. */
@@ -215,6 +217,8 @@ export interface VfxSystem {
   word(text: string, o: VfxOpts): void;
   /** removes all words at once (camera cuts in films) */
   hush?(): void;
+  /** half width and half height of a comic word at scale 1, in metres */
+  wordSize?(text: string): { w: number; h: number };
   loop(kind: LoopKind): LoopFx;
   update(dt: number, camera: THREE.Camera): void;
   clear(): void;
