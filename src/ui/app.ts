@@ -57,7 +57,7 @@ class App {
   }
   /** volume, shake, picture quality */
   settings(): void {
-    const s = save.settings; Object.assign(audio.vol, { master: s.master, music: s.music, sfx: s.sfx, voice: s.voice }); audio.applyVolume();
+    const s = save.settings; Object.assign(audio.vol, { master: s.master, music: s.music, sfx: s.sfx, voice: s.voice }); audio.applyVolume(); input.rumbles = s.rumble;
     const q = s.quality === 'auto' ? 'high' : s.quality; if (this.pipeline.quality !== q) { this.pipeline.resScale = 1; this.scaleI = 0; this.pipeline.setQuality(q); this.mode?.resize(this.aspect); }
     document.documentElement.lang = s.lang; document.documentElement.classList.toggle('calm', !s.flashes);
   }

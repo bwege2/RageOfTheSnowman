@@ -12,6 +12,7 @@ import { FightMode } from './fightMode.ts';
 import { Human } from './players.ts';
 import { pauseScreen } from './screens/pause.ts';
 import { shopScreen } from './screens/shop.ts';
+import { award } from './medals.ts';
 
 type Paul = 'stand' | 'attack' | 'block';
 interface Step { text: T; paul?: Paul; says?: T; n?: number; init?(w: World): void; event?(e: GameEvent, w: World): boolean; tick?(w: World): boolean }
@@ -55,7 +56,7 @@ export function startTutorial(): void {
         if (wait > 0) { wait--; if (wait === 0) { if (n >= (cur()?.n ?? 1)) { at++; n = 0; box.classList.remove('ok'); } cur()?.init?.(w); draw(fm); } return; }
         const s = cur(); if (s?.tick?.(w)) next(fm); if (w.opts.training) { if (at !== 5 && w.f[0].hp < w.defs[0].maxHp * 0.5 && w.f[0].state === 'idle') w.f[0].hp += 60; w.f[1].hp = w.defs[1].maxHp; }
       },
-      onEnd: () => { save.tutorial = true; persist(); void app.go(() => shopScreen()); },
+      onEnd: () => { save.tutorial = true; persist(); award({ mode: 'tutorial' }); void app.go(() => shopScreen()); },
       onPause: (fm) => app.push(pauseScreen(fm, { quit: t(tr('Skip school', 'Schule schwänzen')), onQuit: () => { save.tutorial = true; persist(); void app.go(() => shopScreen()); }, defs })),
     });
     m.hud.extra.append(box); return m.screen;

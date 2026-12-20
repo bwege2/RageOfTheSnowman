@@ -16,6 +16,7 @@ import { perkScreen } from './screens/perk.ts';
 import { resultScreen, winScreen } from './screens/result.ts';
 import { menuScreen } from './screens/menu.ts';
 import { shopScreen } from './screens/shop.ts';
+import { award } from './medals.ts';
 
 export const perkIcons = (ids: string[]): { icon: string; n: number }[] => { const m = new Map<string, number>(); for (const i of ids) m.set(perkOf(i).icon, (m.get(perkOf(i).icon) ?? 0) + 1); return [...m].map(([icon, n]) => ({ icon, n })); };
 export const YOU: SideInfo = { name: '' };
@@ -48,6 +49,7 @@ export class Arena {
   }
   private end(w: World, m: FightMode): void {
     const r = this.run, n = r.nodes[r.at];
+    award({ w, me: 0, foe: n.foe, boss: n.boss, won: w.winner === 0, mode: 'arena' });
     if (w.winner !== 0) { this.lose(w, false); return; }
     const list = rewards(r, w), got = list.reduce((s, x) => s + x.coal, 0);
     if (!save.beaten.includes(n.foe)) { save.beaten.push(n.foe); if (n.boss) app.toast('shop', t(tr('New stock', 'Neue Ware')), t(tr('Ruprecht has unpacked something.', 'Ruprecht hat etwas ausgepackt.'))); persist(); }
@@ -59,12 +61,13 @@ export class Arena {
   private done(list: Reward[], got: number): void {
     const r = this.run; save.wins++; persist();
     app.push(winScreen(list, got, r, {
-      more: () => { r.loop++; addLoop(r, save); void this.next(); },
+      more: () => { award({ event: 'loop' }); r.loop++; addLoop(r, save); void this.next(); },
       stop: () => { const c = settle(save, r, true); persist(); void this.after(c, r, null); },
     }));
   }
   private lose(w: World, gaveUp: boolean): void {
     const r = this.run; r.time += w.frame / 60; r.best.combo = Math.max(r.best.combo, w.f[0].stats.maxCombo); r.best.dmg = Math.max(r.best.dmg, Math.round(w.f[0].stats.maxComboDmg));
+    if (gaveUp) award({ event: 'giveup' });
     const got = settle(save, r, false); persist(); void this.after(got, r, { w, gaveUp });
   }
   private after(got: number, r: Run, lost: { w: World; gaveUp: boolean } | null): Promise<void> {

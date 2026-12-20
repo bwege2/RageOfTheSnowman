@@ -64,6 +64,12 @@ class Input {
   }
   /** call once after all players were read */
   endTick(): void { this.tapped.clear(); }
+  /** lets the gamepads shake: strong = left motor, weak = right motor, 0..1 */
+  rumble(strong: number, weak: number, ms: number, pads: Gamepad[] = this.pads()): void {
+    if (!this.rumbles || this.lastUsed !== 'pad') return;
+    for (const p of pads) void (p as unknown as { vibrationActuator?: { playEffect?(t: string, o: object): Promise<unknown> } }).vibrationActuator?.playEffect?.('dual-rumble', { startDelay: 0, duration: ms, strongMagnitude: Math.min(1, strong), weakMagnitude: Math.min(1, weak) })?.catch(() => {});
+  }
+  rumbles = true;
   pads(): Gamepad[] { return [...(navigator.getGamepads?.() ?? [])].filter((p): p is Gamepad => !!p && p.connected); }
 }
 export const input = new Input();

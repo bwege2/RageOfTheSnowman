@@ -13,6 +13,8 @@ import { Arena } from '../arena.ts';
 import { optionsScreen } from './options.ts';
 import { shopScreen } from './shop.ts';
 import { versusMenu } from './versus.ts';
+import { MEDALS } from '../../game/achievements.ts';
+import { medalScreen } from '../medals.ts';
 import { creditsScreen } from './credits.ts';
 import { trainingMenu } from './training.ts';
 import { startTutorial } from '../tutorial.ts';
@@ -59,7 +61,7 @@ function menu(show: Show): Screen {
       entry(t(tr('VERSUS', 'DUELL')), t(tr('Friends, robots, strangers', 'Freunde, Roboter, Fremde')), 'versus', () => app.push(versusMenu())),
       entry(t(tr('TRAINING', 'TRAINING')), t(tr('In a freezer, where else', 'In der Tiefkühltruhe, wo sonst')), 'training', () => app.push(trainingMenu())),
       entry(t(tr('OPTIONS', 'OPTIONEN')), t(tr('Language, sound, controls', 'Sprache, Ton, Steuerung')), 'gear', () => app.push(optionsScreen(() => { app.close(s); app.open(menu(show)); }))),
-      entry(t(tr('CREDITS', 'MITWIRKENDE')), t(tr('Somebody has to take the blame', 'Einer muss ja schuld sein')), 'star', () => app.push(creditsScreen())))),
+      div('menu-small', h('button', { class: 'btn small', click: () => { audio.sfx('ui_select'); app.push(medalScreen()); } }, t(tr('Trophies', 'Trophäen')), ` ${save.achievements.length}/${MEDALS.length}`), h('button', { class: 'btn small', click: () => { audio.sfx('ui_select'); app.push(creditsScreen()); } }, t(tr('Credits', 'Mitwirkende')))))),
       div('purse', h('i', { class: 'ic', html: icon('coal') }), h('b', null, String(save.coal)), save.wins ? span('wins', `★ ${save.wins}`) : null), ticker()),
   };
   return s;

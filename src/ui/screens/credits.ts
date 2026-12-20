@@ -4,7 +4,7 @@ import { div, h } from '../dom.ts';
 
 export function creditsScreen(): Screen {
   const L: [string, string][] = [
-    [t(tr('Idea, direction, final say', 'Idee, Leitung, letztes Wort')), 'Leo'],
+    [t(tr('Idea, direction, final say', 'Idee, Leitung, letztes Wort')), t(tr('A human (real one)', 'Ein Mensch (echt)'))],
     [t(tr('Programming, fighting system, balancing, jokes', 'Programm, Kampfsystem, Balancing, Witze')), 'Claude Opus 5.5 (AI / KI)'],
     [t(tr('Models, animation, effects, interface, music, sounds, voices', 'Modelle, Animation, Effekte, Oberfläche, Musik, Geräusche, Stimmen')), 'Claude Fable 5.2 (AI / KI)'],
     [t(tr('Built with', 'Gebaut mit')), 'Three.js · PeerJS · Vite · TypeScript'], [t(tr('Fonts', 'Schriften')), 'Anton · Barlow Condensed · Sedgwick Ave Display (OFL)'],

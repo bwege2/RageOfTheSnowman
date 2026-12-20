@@ -125,3 +125,4 @@ export const RUPRECHT = {
   equip: [tr('It suits you. I say that to everyone.', 'Steht dir. Sage ich zu jedem.'), tr('Terrifying. In a good way. Mostly.', 'Furchterregend. Im guten Sinn. Meistens.'), tr('Screws left over? Normal.', 'Schrauben übrig? Normal.')],
   bye: [tr('Die somewhere else, please. I just mopped.', 'Bitte woanders sterben. Ich habe gerade gewischt.'), tr('Break a leg. Oh. Right.', 'Hals- und Beinbruch. Ach so. Stimmt.')],
 };
+export const ARMS_ALL = ITEMS.filter((i) => i.kind === 'arm').map((i) => i.key), HATS_ALL = ITEMS.filter((i) => i.kind === 'hat').map((i) => i.key);

@@ -15,6 +15,8 @@ import { duel, versusSetup } from '../ui/screens/versus.ts';
 import { trainingRoom } from '../ui/training.ts';
 import { startTutorial } from '../ui/tutorial.ts';
 import { creditsScreen } from '../ui/screens/credits.ts';
+import { MEDALS } from '../game/achievements.ts';
+import { medalScreen } from '../ui/medals.ts';
 import { onlineScreen } from '../ui/screens/online.ts';
 import { wait } from '../ui/dom.ts';
 import { auto } from '../ui/players.ts';
@@ -39,6 +41,7 @@ export async function jump(go: string, q: URLSearchParams): Promise<void> {
     case 'result': { const r = newRun(save); r.at = 5; r.kos = 5; r.perks = ['antifreeze', 'extra_scoop', 'yellow_snow']; r.time = 422; r.best = { combo: 9, dmg: 4210 }; await app.go(() => resultScreen(r, 231, { foe: FOES.karen, gaveUp: false }, { again() {}, shop() {}, menu() {} })); break; }
     case 'online': await app.go(() => onlineScreen()); break;
     case 'options': await sub(() => app.push(optionsScreen())); break; case 'controls': await sub(() => app.push(controlsScreen())); break; case 'credits': await sub(() => app.push(creditsScreen())); break;
+    case 'medals': save.achievements = MEDALS.filter((_, i) => i % 3 === 0).map((m) => m.id); await sub(() => app.push(medalScreen())); break;
     case 'moves': await sub(() => app.push(moveScreen(buildDef('you', 'You', save.loadout), { tab: Number(q.get('tab') ?? 1) }))); break;
   }
   await wait(Number(q.get('wait') ?? 500));

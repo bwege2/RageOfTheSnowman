@@ -13,6 +13,7 @@ import { app, type Mode, type Screen } from './app.ts';
 import { div, raf } from './dom.ts';
 import { Hud, type SideInfo } from './hud.ts';
 import { input, type Nav } from '../game/input.ts';
+import { devices } from './players.ts';
 
 export interface FightSetup {
   defs: [FighterDef, FighterDef]; info: [SideInfo, SideInfo]; stage: StageId; music: MusicName; heat?: number; voices?: [VoiceSet, VoiceSet];
@@ -27,6 +28,8 @@ export interface FightSetup {
   /** called once when everything has been said */
   onEnd(w: World, m: FightMode): void;
   onPause?(m: FightMode): void;
+  /** sides that are played by people in front of this screen (gamepad vibration) */
+  humans?: (0 | 1)[];
   /** called right before the first frame, e.g. to replace the stepper */
   prepare?(m: FightMode): void;
 }
@@ -117,7 +120,7 @@ export class FightMode implements Mode {
   }
 
   private event(e: GameEvent, w: World): void {
-    this.hud.event(e, w); this.o.onEvent?.(e, w, this);
+    this.hud.event(e, w); this.o.onEvent?.(e, w, this); this.rumble(e);
     if (e.e === 'trait') { const foe = this.o.foe, l = e.who === 1 ? foe?.says?.[e.id === 'market' ? ((e.v ?? 0) > 0 ? 'market_up' : 'market_down') : e.id] : null; if (l) this.hud.say(1, t(pickOne(l)), 1.7); }
     if (e.e === 'ko') {
       const h = this.hud;
@@ -125,6 +128,17 @@ export class FightMode implements Mode {
       else if (e.who === -1) { h.announce(t(LINES.dko), 'ko', 2200); audio.announce('double_ko'); }
       else { const win = w.f[(1 - e.who) as 0 | 1], flawless = win.stats.taken < 1; h.announce(LINES.ko, 'ko', 2000, flawless ? t(LINES.perfect) : ''); audio.announce('ko'); if (flawless) setTimeout(() => audio.announce('perfect'), 1500); }
       void audio.music(null, 0.5);
+    }
+  }
+
+  private rumble(e: GameEvent): void {
+    const H = this.o.humans ?? [0], at = (side: 0 | 1, s: number, k: number, ms: number) => { if (H.includes(side)) input.rumble(s, k, ms, H.length > 1 ? devices(side, true).flatMap((d) => (d.kind === 'pad' ? input.pads().filter((p) => p.index === d.index) : [])) : undefined); };
+    switch (e.e) {
+      case 'hit': at(e.who, 0.18 + e.str * 0.2, 0.3, 70 + e.str * 45); at(e.by, e.str >= 3 ? 0.25 : 0, 0.15 + e.str * 0.12, 50 + e.str * 15); break;
+      case 'block': at(e.who, 0.08 * e.str, 0.25, 60); break;
+      case 'parry': at(e.who, e.perfect ? 0.7 : 0.1, e.perfect ? 1 : 0.4, e.perfect ? 180 : 70); break;
+      case 'ko': at(0, 1, 1, 500); at(1, 1, 1, 500); break;
+      default: break;
     }
   }
 

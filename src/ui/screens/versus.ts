@@ -19,6 +19,7 @@ import { Show } from '../show.ts';
 import { menuScreen } from './menu.ts';
 import { pauseScreen } from './pause.ts';
 import { onlineScreen } from './online.ts';
+import { award } from '../medals.ts';
 
 export const STAGES: [StageId, T, MusicName][] = [['yard', tr('Front Yard', 'Vorgarten'), 'yard'], ['market', tr('Christmas Market', 'Weihnachtsmarkt'), 'market'], ['factory', tr('Santa\'s Workshop', 'Santas Werkstatt'), 'factory'], ['summit', tr('Climate Summit', 'Klimagipfel'), 'summit'], ['basement', tr('Ruprecht\'s Basement', 'Ruprechts Keller'), 'ruprecht'], ['training', tr('The Freezer', 'Die Tiefkühltruhe'), 'training']];
 const HATS = ['none', 'tophat', 'santa', 'cone', 'chef', 'ushanka', 'party', 'beer', 'crown', 'halo', 'viking', 'propeller', 'headset', 'bucket', 'duck'] as const;
@@ -119,7 +120,7 @@ export async function duel(d: Duel): Promise<void> {
   await app.go(async () => {
     const defs: [FighterDef, FighterDef] = [pickDef(d.picks[0], 'P1'), pickDef(d.picks[1], 'P2')], st = STAGES[d.stage], o1 = d.picks[1].who, round = d.wins[0] + d.wins[1] + 1, info = (i: 0 | 1) => ({ name: pickName(d.picks[i], i), title: d.picks[i].who === 'own' ? '' : t(opponent(d.picks[i].who).title), wins: d.wins[i] }), voice = (i: 0 | 1) => (d.picks[i].who === 'own' ? 'snowman' : opponent(d.picks[i].who).voice);
     const m = await FightMode.create({
-      defs, info: [info(0), info(1)], stage: st[0], music: st[2], voices: [voice(0), voice(1)], intro: 'short', rounds: d.best, round: d.best > 1 ? round : 0,
+      defs, info: [info(0), info(1)], stage: st[0], music: st[2], voices: [voice(0), voice(1)], intro: 'short', humans: d.cpu < 0 ? [0, 1] : [0], rounds: d.best, round: d.best > 1 ? round : 0,
       sources: () => [new Human(0, d.cpu < 0), d.cpu < 0 ? new Human(1, true) : new Cpu(1, d.cpu, o1 === 'own' ? STYLES.balanced : opponent(o1).style, Date.now() & 0xffff)],
       onEnd: (w) => roundOver(d, w), onPause: (fm) => app.push(pauseScreen(fm, { quit: t(tr('Back to the setup', 'Zurück zur Auswahl')), onQuit: () => void app.go(() => versusSetup(d.cpu >= 0)), defs, restart: () => void duel({ ...d, wins: [0, 0] }) })),
     });
@@ -127,6 +128,7 @@ export async function duel(d: Duel): Promise<void> {
   });
 }
 function roundOver(d: Duel, w: World): void {
+  if (d.cpu >= 0) award({ w, me: 0, won: w.winner === 0, mode: 'versus' });
   const win = w.winner; if (win === 0 || win === 1) d.wins[win]++; else { d.wins[0]++; d.wins[1]++; }
   if (d.wins[0] < d.best && d.wins[1] < d.best) { void duel(d); return; }
   const draw = d.wins[0] === d.wins[1], who = d.wins[0] > d.wins[1] ? 0 : 1; void audio.music('victory'); if (!draw) audio.announce(who ? 'player_2' : 'player_1');

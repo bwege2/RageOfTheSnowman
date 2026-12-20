@@ -76,7 +76,7 @@ export class FightScene {
     g.exposure = this.baseExposure = gr.exposure ?? 1; g.saturation = (gr.saturation ?? 1) * 1.08; g.shadows.set(gr.shadows ?? 0xffffff); g.highlights.set(gr.highlights ?? 0xffffff); g.bloom = 0.55 * (gr.bloom ?? 1);
     this.views = [new FighterView(defs[0], 0, PAL.p1), new FighterView(defs[1], 1, PAL.p2)];
     for (const v of this.views) { await v.build(); v.ctx.fx.rimColor.value.setHex(s.rim); this.scene.add(v.group); }
-    this.camera.cut();
+    this.camera.tall = Math.max(1.88, ...defs.map((d) => d.tall * 1.09)); this.camera.cut();
   }
 
   // ---------------------------------------------------------------------------------------------- per frame
@@ -283,6 +283,35 @@ export class FightScene {
       case 'melt': V.spawn('melt', { x: e.x, y: e.y, z: 0.2, dir: 1, scale: 0.5 }); break;
       case 'taunt': this.stage.react('taunt', w.f[e.who].x); break;
       case 'cineHit': { const d = w.f[e.who], s = e.last ? 1.5 : 0.8; this.views[e.who].flashNow(0xffffff, 1); C.shake(e.last ? 0.9 : 0.4); this.chroma = e.last ? 0.04 : 0.02; if (e.last) { this.flashT = 1; this.impactFrames(6); this.stage.react('super', d.x); } void s; break; }
+      case 'trait': this.trait(e, w); break;
+      default: break;
+    }
+  }
+  private sips = 0;
+  /** what the gimmicks of the opponents look and sound like */
+  private trait(e: Extract<GameEvent, { e: 'trait' }>, w: World): void {
+    const f = w.f[e.who], v = this.views[e.who], V = this.vfx, x = f.x, up = v.headPos.y || 1.7, n = e.v ?? 0;
+    const data = v.body.root.userData as { setPhase?(n: number): void; setDrunk?(n: number): void };
+    const over = (word: string, s = 0.9) => V.word(word, { x, y: up + 0.45, z: 0.5, dir: 1, scale: s });
+    switch (e.id) {
+      case 'phase':
+        data.setPhase?.(n); v.flashNow(0xff7a1e, 1); this.camera.shake(0.8); this.camera.zoom(1.2); this.flashT = 0.8; this.center(x, 1.1); this.radial = 0.2; this.darkWant = 0.6; setTimeout(() => { if (this.darkWant === 0.6) this.darkWant = 0; }, 700);
+        V.spawn('rage_on', { x, y: 1, z: 0.3, dir: f.facing, scale: 1.6 }); audio.sfx('rage_on', { x }); audio.sfx(v.def.boss === 'sun' ? 'sun_flare' : 'sleigh_bells', { x }); this.voice(e.who, 'super', x, true); this.stage.react('super', x); break;
+      case 'drink': data.setDrunk?.(Math.min(1, ++this.sips * 0.34)); V.spawn('splash_wine', { x: x + f.facing * 0.3, y: up, z: 0.3, dir: f.facing, scale: 0.8 }); audio.sfx('gulp', { x }); setTimeout(() => { V.spawn('burp', { x: v.headPos.x + f.facing * 0.3, y: v.headPos.y, z: 0.3, dir: f.facing, scale: 1 }); audio.sfx('burp', { x }); }, 520); break;
+      case 'stagger': v.tilt = (f.pushD > 0 ? 1 : -1) * 15; if (Math.random() < 0.3) audio.sfx('burp', { x, gain: 0.5 }); break;
+      case 'glitch': V.spawn('glitch', { x: n, y: 1, z: 0.3, dir: 1, scale: 1 }); V.spawn('glitch', { x, y: 1, z: 0.3, dir: 1, scale: 1 }); audio.sfx('glitch', { x }); break;
+      case 'lag': over('LAG…'); audio.sfx('modem', { x, gain: 0.7 }); break;
+      case 'lag_end': V.spawn('teleport', { x: n, y: 1, z: 0.2, dir: 1, scale: 1 }); V.spawn('teleport', { x, y: 1, z: 0.2, dir: 1, scale: 1 }); audio.sfx('glitch', { x }); break;
+      case 'burrow': V.spawn('snow_land', { x, y: 0, z: 0.2, dir: 1, scale: 1.4 }); V.spawn('snow_burst', { x, y: 0.3, z: 0.2, dir: 1, angle: 1.5, scale: 1.2 }); break;
+      case 'market': V.spawn(n > 0 ? 'money_up' : 'money_down', { x, y: up + 0.2, z: 0.4, dir: 1, scale: 1 }); audio.sfx(n > 0 ? 'money_up' : 'money_down', { x }); over(`${n > 0 ? '+' : '−'}${Math.abs((n / v.def.maxHp) * 100).toFixed(1)} %`, 0.8); break;
+      case 'followers': v.grow = 1 + n * 0.018; V.spawn('hearts', { x, y: up, z: 0.4, dir: 1, scale: 0.8 }); V.spawn('flash_photo', { x: x + f.facing * 0.5, y: up, z: 0.4, dir: f.facing, scale: 0.7 }); audio.sfx('phone_ding', { x }); over(`+${n}k`, 0.7); break;
+      case 'manager': audio.sfx('printer', { x }); break;
+      case 'bite': audio.sfx('bite', { x }); V.spawn('heal', { x, y: 1.2, z: 0.3, dir: 1, scale: 0.6 }); break;
+      case 'lunch': audio.sfx('whistle', { x }); break;
+      case 'lunch_interrupted': V.spawn('scream', { x: v.headPos.x, y: up, z: 0.4, dir: f.facing, scale: 1 }); audio.sfx('scream', { x }); this.camera.shake(0.4); break;
+      case 'ragequit': V.spawn('scream', { x: v.headPos.x, y: up, z: 0.4, dir: f.facing, scale: 1.2 }); audio.sfx('scream', { x }); this.camera.shake(0.5); over('RAGE QUIT'); break;
+      case 'elfhelper': audio.sfx('elf_launch', { x, gain: 0.6 }); break;
+      case 'zap': V.spawn('hit_electric', { x, y: 1, z: 0.35, dir: 1, scale: 0.8 }); audio.sfx('tesla_zap', { x, gain: 0.7 }); break;
       default: break;
     }
   }

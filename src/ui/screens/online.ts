@@ -15,6 +15,7 @@ import { FightMode } from '../fightMode.ts';
 import { icon } from '../icon.ts';
 import { devices, dummy, Human } from '../players.ts';
 import { menuScreen } from './menu.ts';
+import { award } from '../medals.ts';
 import { LISTS, Pair, pickDef, Picker, roster, STAGES, type Pick } from './versus.ts';
 
 /** raise this whenever the simulation changes: two versions would drift apart */
@@ -159,7 +160,7 @@ export class Room {
       const voice = (i: 0 | 1) => (this.picks[i].who === 'own' ? 'snowman' as const : opponent(this.picks[i].who).voice), info = (i: 0 | 1) => ({ name: t(nameOf(this.names[i])), title: this.picks[i].who === 'own' ? (i === me ? t(tr('You', 'Du')) : '') : t(opponent(this.picks[i].who).name), wins: this.wins[i] });
       let n = 0, over = false;
       const m = await FightMode.create({
-        defs: [pickDef(this.picks[0], 'P1'), pickDef(this.picks[1], 'P2')], info: [info(0), info(1)], stage: st[0], music: st[2], voices: [voice(0), voice(1)], intro: 'fixed', opts: { intro: INTRO }, seed, rounds: this.best, round: this.best > 1 ? round : 0, sources: () => [dummy, dummy],
+        defs: [pickDef(this.picks[0], 'P1'), pickDef(this.picks[1], 'P2')], info: [info(0), info(1)], stage: st[0], music: st[2], voices: [voice(0), voice(1)], intro: 'fixed', humans: [me], opts: { intro: INTRO }, seed, rounds: this.best, round: this.best > 1 ? round : 0, sources: () => [dummy, dummy],
         prepare: (fm) => {
           this.before = this.session; const s = (this.session = new Rollback(me, this.match, (p) => this.send(p as unknown as Msg))); s.onDesync = (f) => { console.warn('desync at tick', f); if (over) return; over = true; app.ask(t(tr('TWO REALITIES', 'ZWEI WIRKLICHKEITEN')), t(tr('Both computers saw a different fight. Nobody wins, everybody is right.', 'Beide Computer haben einen anderen Kampf gesehen. Keiner gewinnt, alle haben recht.')), [['OK', () => this.lobby()]]); };
           fm.run.stepper = (w) => { const ok = s.tick(w, () => human.next(w)), quiet = performance.now() - s.lastHeard; slow.classList.toggle('on', quiet > 1200); if (quiet > 15000 && !this.dead) { this.leave(); this.dead = false; this.lost(); } if (n++ % 30 === 0) net.textContent = `${Math.round(s.rtt)} ms`; return ok; };
@@ -175,6 +176,7 @@ export class Room {
     });
   }
   private round(w: World): void {
+    award({ w, me: this.me, won: w.winner === this.me, mode: 'online' });
     const win = w.winner; if (win === 0 || win === 1) this.wins[win]++; else { this.wins[0]++; this.wins[1]++; }
     if (this.wins[0] < this.best && this.wins[1] < this.best) { if (this.me === 0) this.start(); return; }
     this.where = 'end'; const draw = this.wins[0] === this.wins[1], who = this.wins[0] > this.wins[1] ? 0 : 1, mine = who === this.me, score = `${this.wins[0]} : ${this.wins[1]}`; void audio.music(draw || mine ? 'victory' : 'gameover');

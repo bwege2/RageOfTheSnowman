@@ -13,6 +13,7 @@ import { icon } from '../icon.ts';
 import { Show } from '../show.ts';
 import { Arena } from '../arena.ts';
 import { menuScreen } from './menu.ts';
+import { award } from '../medals.ts';
 import { moveRow } from './moves.ts';
 
 type SlotKey = keyof Loadout;
@@ -63,7 +64,7 @@ export async function shopScreen(): Promise<Screen> {
       const gift = free(i);
       if (!gift && save.coal < i.price) { audio.sfx('ui_deny'); say(pickOne(RUPRECHT.poor)); purse.parentElement?.classList.remove('no'); void purse.offsetWidth; purse.parentElement?.classList.add('no'); return; }
       if (gift) save.firstFree = true; else { save.coal -= i.price; save.spent += i.price; }
-      save.owned.push(i.key); purse.textContent = String(save.coal); audio.sfx('ui_buy'); say(pickOne(RUPRECHT.buy)); show.scene.vfx.spawn('snow_burst', { x: -1.35, y: 1.1, z: 0.9, dir: 1, scale: 1.2 });
+      save.owned.push(i.key); purse.textContent = String(save.coal); audio.sfx('ui_buy'); say(pickOne(RUPRECHT.buy)); award({ event: 'bought' }); show.scene.vfx.spawn('snow_burst', { x: -1.35, y: 1.1, z: 0.9, dir: 1, scale: 1.2 });
     } else if (save.loadout[tab] !== i.id) { audio.sfx('ui_equip'); if (Math.random() < 0.5) say(pickOne(RUPRECHT.equip)); } else { audio.sfx('ui_deny'); return; }
     clearTimeout(pv); wear(tab, i.id, true); show.actor(0, { state: 'win' }); setTimeout(() => show.actor(0, { state: 'idle' }), 900); persist(); draw(i.key);
   };
