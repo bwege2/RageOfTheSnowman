@@ -48,7 +48,9 @@ ws.onmessage = (m) => {
   const d = JSON.parse(m.data);
   if (d.id !== undefined) { const o = open.get(d.id); open.delete(d.id); if (d.type === 'error') o?.no(new Error(`${d.error}: ${d.message}`)); else o?.ok(d.result); } else if (d.method === 'log.entryAdded') logs.push(`[${d.params.level}] ${d.params.text}`);
 };
-const send = (method, params) => new Promise((ok, no) => { open.set(++n, { ok, no }); ws.send(JSON.stringify({ id: n, method, params })); });
+// the remote control can break off while the page happily goes on: say so instead of waiting for an answer for ever
+let gone = null; ws.onclose = () => { gone = new Error('the remote control of Firefox broke off (this is not an error of the page)'); for (const o of open.values()) o.no(gone); open.clear(); };
+const send = (method, params) => new Promise((ok, no) => { if (gone) { no(gone); return; } open.set(++n, { ok, no }); ws.send(JSON.stringify({ id: n, method, params })); });
 
 let code = 0;
 try {
@@ -60,7 +62,7 @@ try {
     const r = await send('script.evaluate', { expression: `(async () => JSON.stringify(await (${expression})))()`, target: { context }, awaitPromise: true });
     if (r.type === 'exception') throw new Error(r.exceptionDetails.text); return r.result.value === undefined ? undefined : JSON.parse(r.result.value);
   };
-  const until = async (expr, ms = 60000) => { const t = Date.now(); for (;;) { if (await run(`!!(${expr})`).catch(() => false)) return true; if (Date.now() - t > ms) return false; await wait(120); } };
+  const until = async (expr, ms = 60000) => { const t = Date.now(); for (;;) { if (await run(`!!(${expr})`).catch(() => { if (gone) throw gone; return false; })) return true; if (Date.now() - t > ms) return false; await wait(120); } };
   const shot = async (name) => { const r = await send('browsingContext.captureScreenshot', { context }); writeFileSync(`${dirname(out)}/${name}.png`, Buffer.from(r.data, 'base64')); };
   const go = (url) => send('browsingContext.navigate', { context, url: /^https?:/.test(url) ? url : `http://127.0.0.1:5199${url}`, wait: 'complete' });
   const key = (value, hold = 60) => send('input.performActions', { context, actions: [{ type: 'key', id: 'kb', actions: [{ type: 'keyDown', value }, { type: 'pause', duration: hold }, { type: 'keyUp', value }] }] });

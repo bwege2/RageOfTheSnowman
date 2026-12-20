@@ -6,7 +6,7 @@ import { chromium } from 'playwright-core';
 import { spawn } from 'node:child_process';
 
 export default async ({ go, run, until, shot, key, wait, log }) => {
-  const PORT = 9001, broker = spawn('node', ['tools/broker.mjs', String(PORT)], { stdio: 'ignore' }), errors = []; let bad = 0;
+  const PORT = 9001, broker = spawn('node', ['tools/broker.mjs', String(PORT)], { stdio: 'ignore' }), errors = []; let bad = 0; process.on('exit', () => broker.kill());
   const browser = await chromium.launch({ executablePath: '/usr/bin/chromium-browser', headless: true, args: ['--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu', '--mute-audio', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-features=WebRtcHideLocalIpsWithMdns'] });
   const page = await (await browser.newContext({ viewport: { width: 800, height: 450 } })).newPage(); page.on('pageerror', (e) => errors.push(`chromium: ${e.message}`));
   const check = (n, ok, x = '') => { if (!ok) bad++; log(`${ok ? 'ok  ' : 'FAIL'} ${n} ${x}`); if (!ok) throw new Error(`stopped at: ${n}`); };
@@ -36,6 +36,6 @@ export default async ({ go, run, until, shot, key, wait, log }) => {
       const e = await Promise.all([host, guest].map((b) => b.run("[...__room.wins].join(':')"))); check('same score on both sides', e[0] === e[1], e.join(' / '));
     }
   };
-  try { await duel(C, F, true); await duel(F, C, false); } catch (e) { bad ||= 1; log('FAIL', e.message.split('\n')[0]); } finally { if (errors.length) log([...new Set(errors)].slice(0, 8).join('\n')); await browser.close(); broker.kill(); }
+  try { await duel(C, F, true); await duel(F, C, !!process.env.REMATCH); } catch (e) { bad ||= 1; log('FAIL', e.message.split('\n')[0]); } finally { if (errors.length) log([...new Set(errors)].slice(0, 8).join('\n')); await browser.close(); broker.kill(); }
   log(bad ? 'NOT ok' : 'Firefox and Chromium can fight each other');
 };
