@@ -5,7 +5,7 @@ import { div, h } from '../dom.ts';
 
 export function creditsScreen(): Screen {
   const L: [string, string][] = [
-    [t(tr('Idea, direction, final say', 'Idee, Leitung, letztes Wort')), t(tr('A human (real one)', 'Ein Mensch (echt)'))],
+    [t(tr('Idea, direction, final say', 'Idee, Leitung, letztes Wort')), t(tr('bwege2 (a human, a real one)', 'bwege2 (ein Mensch, echt)'))],
     [t(tr('Programming, fighting system, jokes, stages, bosses, sounds', 'Programm, Kampfsystem, Witze, Arenen, Bosse, Geräusche')), 'Claude Opus 5.5 (AI / KI)'],
     [t(tr('Fighters, weapons, animation, effects, interface, impacts', 'Kämpfer, Waffen, Animation, Effekte, Oberfläche, Treffer')), 'Claude Fable 5.2 (AI / KI)'],
     [t(tr('Music', 'Musik')), t(tr('Suno (AI), chosen by the human', 'Suno (KI), ausgesucht vom Menschen'))],

@@ -130,4 +130,4 @@ software under these terms.
 **Use** means anything you do with the software requiring one
 of your licenses.
 
-Required Notice: Copyright 2026 rage-of-the-snowman
+Required Notice: Copyright 2026 bwege2 (https://github.com/bwege2)

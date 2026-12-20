@@ -30,13 +30,17 @@ EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 # a link to a song leads to the account of the user
 SONG = re.compile(r"suno\.(?:com|ai)/(?:song|s|playlist)/[\w-]+|suno\.(?:com|ai)/@[\w.-]+")
 HOME_NETWORK = re.compile(r"\b(?:192\.168|10\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b")
+# addresses of network cards and of the internet connection, the name of the computer, names of its keys
+NETWORK_ID = re.compile(r"(?i)\b(?:[0-9a-f]{1,4}:){4,7}[0-9a-f]{1,4}\b|\b(?:fe80|fd[0-9a-f]{2}|2[0-9a-f]{3}):[0-9a-f:]{5,}[0-9a-f]\b")
+COMPUTER = re.compile(r"\b[\w-]+\.fritz\.box\b")
+SSH_KEY = re.compile(r"\bid_(?:rsa|dsa|ecdsa|ed25519)[\w.-]*")
 DATA_URL = re.compile(r"data:(?:image|audio|video)/[\w.+-]+;base64,[A-Za-z0-9+/=]{100,}")
 BROWSER = "mcp__claude-in-chrome__"
 BROWSER_ID = re.compile(rb'"id":"(toolu_[^"]+)","name":"mcp__claude-in-chrome__')
 PICTURE = "[picture removed]"
 PAGE = "[what the user's own browser showed is not published]"
 # raise it when the rules change: then every copy is written again from the start
-RULES = "3"
+RULES = "4"
 
 
 def load_secrets():
@@ -52,7 +56,7 @@ def redact(value, secrets):
     if isinstance(value, str):
         for secret in secrets:
             value = value.replace(secret, "[private]")
-        for pattern, instead in ((DATA_URL, PICTURE), (SONG, "suno.com/[song]"), (HOME_NETWORK, "[home network]"), (EMAIL, "[email]")):
+        for pattern, instead in ((DATA_URL, PICTURE), (SONG, "suno.com/[song]"), (HOME_NETWORK, "[home network]"), (NETWORK_ID, "[network address]"), (COMPUTER, "[computer]"), (SSH_KEY, "[ssh key]"), (EMAIL, "[email]")):
             value = pattern.sub(instead, value)
         return value
     if isinstance(value, list):
@@ -158,7 +162,7 @@ def strings(value):
 def check():
     """Reads every copy again and counts what should not be in it. Never prints what it found."""
     secrets = load_secrets()
-    patterns = {"mail addresses": EMAIL, "addresses in the home network": HOME_NETWORK, "links to songs": SONG, "pictures in text": DATA_URL}
+    patterns = {"mail addresses": EMAIL, "addresses in the home network": HOME_NETWORK, "network addresses": NETWORK_ID, "names of the computer": COMPUTER, "names of keys": SSH_KEY, "links to songs": SONG, "pictures in text": DATA_URL}
     found = {k: 0 for k in [*patterns, "private words", "pictures", "answers of the browser"]}
     files = lines = size = 0
     for copy in sorted(TARGET_ROOT.rglob("*.jsonl")):

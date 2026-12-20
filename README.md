@@ -54,7 +54,7 @@ Good places to start reading: [docs/DESIGN.md](docs/DESIGN.md) (ideas and rules 
 
 ## Who made what
 
-Idea, direction and test playing: a human. Code, jokes and assets: Claude Opus 5.5 and Claude Fable 5.2. Music: Suno. The
+Idea, direction and test playing: [bwege2](https://github.com/bwege2), a human. Code, jokes and assets: Claude Opus 5.5 and Claude Fable 5.2. Music: Suno. The
 exact split is in [docs/ASSET_AUTHORS.md](docs/ASSET_AUTHORS.md). The conversations in which the game was made are
 recorded with pylon. Pictures, mail addresses and everything that the human's own browser showed are taken out first
 (`tools/clean_sessions.py`).
@@ -67,7 +67,8 @@ license and its `Required Notice` with every copy.
 
 **Not** covered by it:
 
-- **The songs** made with Suno: all rights reserved. They may not be passed on outside of the game.
+- **The songs** made with Suno, lyrics included: all rights reserved. They may not be passed on outside of the game, and
+  they are not in this repository. Without them the game runs just as well, only without music.
 - **Parts made by others** keep their own licenses: Three.js, PeerJS and the packages it needs, and the fonts Anton,
   Barlow Condensed and Sedgwick Ave Display (SIL Open Font License). Every finished build contains the full texts in
   `THIRD_PARTY_LICENSES.txt`.

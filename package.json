@@ -3,6 +3,8 @@
   "private": true,
   "version": "0.1.0",
   "license": "SEE LICENSE IN LICENSE.md",
+  "author": "bwege2 (https://github.com/bwege2)",
+  "repository": "github:bwege2/RageOfTheSnowman",
   "type": "module",
   "scripts": {
     "dev": "vite --port 5199 --strictPort --host 127.0.0.1",
