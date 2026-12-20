@@ -11,7 +11,7 @@ This file lists **everything that does not come from Fable**, so that it can be 
 | Seven stages (yard, market, shop, training, factory, summit, basement) | `src/assets/stages/<id>.ts` (the toolbox `common-b.ts` is from Fable) | in progress |
 | Sounds: whooshes, snow, movement, system, parts, comedy, bosses, crowd, menu | `tools/audio/sfx/blocks/*.js` except `hits.js`, `public/audio/sfx/` | in progress |
 | Voices and announcer | `tools/audio/sfx/blocks/{voices,announcer}.js`, `public/audio/{voice,ann}/` | in progress |
-| Music, 12 tracks | `tools/audio/music/`, `public/audio/music/` | in progress |
+| Music, 12 tracks: **generated with Suno**, prompts by Opus 5.5, chosen by the human | `docs/SUNO_PROMPTS.md`, `tools/audio/music.mjs`, `public/audio/music/` | waiting for the files |
 | Six boss models with their weapons | `src/assets/bosses/` | open |
 | Animation clips of the bosses | `src/assets/anim/bosses.clips.ts` | open |
 | Ten finishing films (Rage level 3) | `src/render/cine/scripts/*.ts` (`default.ts` is from Opus since the beginning) | open |

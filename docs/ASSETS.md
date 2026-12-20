@@ -1,7 +1,8 @@
 # Asset guide
 
 Everything that can be seen or heard is made in code: models from Three.js geometry, textures from canvas or shaders,
-sound and music rendered offline by scripts. No downloads, no external assets, no copyrighted melodies or samples.
+sounds rendered offline by scripts. No downloads, no external assets, no copyrighted melodies or samples. The only
+exception is the music: the human generates it with Suno from `docs/SUNO_PROMPTS.md`, `tools/audio/music.mjs` builds it in.
 Read `docs/DESIGN.md` first (tone, characters, art direction), then `src/assets/contracts.ts` (interfaces and
 conventions: metres, +Y up, characters face +X, +Z is the camera side).
 
