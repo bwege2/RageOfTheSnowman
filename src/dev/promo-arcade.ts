@@ -235,58 +235,78 @@ function winQuote(n0: number, n1: number): Shot {
 }
 
 // ------------------------------------------------------------------------------------------------ the bonus stage
-/** the neighbour's minivan, built from the same lines as the one in the front yard, in pieces that can come off */
-function minivan(l: Live): Record<string, THREE.Object3D> {
+/** the neighbour's new electric pickup: flat steel, sharp edges, armoured glass. Pieces that can come off */
+function steelTruck(l: Live): Record<string, THREE.Object3D> {
   const g = new THREE.Group(), M = (c: number, o: object = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.42, metalness: 0.15, ...o });
   const add = (geo: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0, parent: THREE.Object3D = g) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; parent.add(o); return o; };
-  const body = add(extrude([[-2.2, 0.35], [2.15, 0.35], [2.25, 0.75], [1.95, 1.02], [1.25, 1.14], [0.72, 1.78], [-1.95, 1.84], [-2.2, 1.2]], 1.75, 0.07), M(0x2c5f92));
-  const glass = M(0x1a2450, { roughness: 0.1, metalness: 0.6 }), win: THREE.Object3D[] = [];
-  for (const x of [-1.35, -0.35]) win.push(add(rbox(0.86, 0.5, 0.03, 0.04), glass, x, 1.42, 0.9));
-  win.push(add(extrude([[0.2, 1.2], [1.05, 1.2], [0.66, 1.66], [0.2, 1.67]], 0.03, 0.01), glass, 0, 0, 0.9));
-  const wheels = [-1.4, 1.4].flatMap((x) => [0.84, -0.84].map((z) => { const w = new THREE.Group(); w.position.set(x, 0.36, z); add(cyl(0.36, 0.36, 0.26, 18).rotateX(Math.PI / 2), M(0x14172c), 0, 0, 0, w); add(cyl(0.19, 0.19, 0.04, 12).rotateX(Math.PI / 2), M(0x8a97c4, { metalness: 0.8 }), 0, 0, 0.14 * Math.sign(z), w); g.add(w); return w; }));
-  const snow = add(rbox(3.6, 0.32, 1.7, 0.14), M(0xe8f0ff, { roughness: 0.9 }), -0.55, 1.98, 0);
-  add(rbox(0.05, 0.2, 0.34, 0.02), M(0xfff0c8, { emissive: 0xffe0a0, emissiveIntensity: 1.5 }), 2.24, 0.82, 0.58);
-  const c = document.createElement('canvas'); c.width = 300; c.height = 88; const x = c.getContext('2d')!; x.fillStyle = '#e9eef4'; x.fillRect(0, 0, 300, 88); x.fillStyle = '#1c55b8'; x.fillRect(0, 0, 40, 88); x.fillStyle = '#141a2a'; x.font = 'bold 60px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('BRRR 24', 170, 48);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const plateM = add(new THREE.PlaneGeometry(0.6, 0.18), new THREE.MeshBasicMaterial({ map: t }), -2.23, 0.62, 0); plateM.rotation.y = -Math.PI / 2;
-  const door = add(rbox(0.95, 0.7, 0.05, 0.03), M(0x2a5a8c), 0.55, 0.78, 0.9);
+  const steel = M(0xc9cfd8, { metalness: 0.72, roughness: 0.3, flatShading: true }), trim = M(0x2a2d34, { roughness: 0.85 });
+  // one wedge from the nose up to the roof edge and down to the tail, the wheel arches cut in at an angle
+  const arch = (c: number): [number, number][] => [[c + 0.62, 0.5], [c + 0.42, 0.98], [c - 0.42, 0.98], [c - 0.62, 0.5]];
+  const body = add(extrude([[-2.4, 0.5], [-2.17, 0.5], ...arch(-1.55).reverse(), [0.93, 0.5], ...arch(1.55).reverse(), [2.38, 0.5], [2.42, 0.86], [2.38, 1.02], [-0.1, 1.92], [-2.4, 1.16]].map(([x, y]) => [x, y]) as [number, number][], 1.8, 0.015), steel);
+  for (const c of [-1.55, 1.55]) for (const q of [[[c - 0.7, 0.5], [c - 0.62, 0.5], [c - 0.42, 0.98], [c - 0.47, 1.05]], [[c - 0.47, 1.05], [c - 0.42, 0.98], [c + 0.42, 0.98], [c + 0.47, 1.05]], [[c + 0.62, 0.5], [c + 0.7, 0.5], [c + 0.47, 1.05], [c + 0.42, 0.98]]] as [number, number][][]) add(extrude(q, 1.84, 0.005), trim);
+  add(extrude([[-0.93, 0.5], [0.93, 0.5], [0.93, 0.6], [-0.93, 0.6]], 1.84, 0.005), trim);
+  // armoured glass, and the same glass after a snowball
+  const glass = M(0x161a24, { roughness: 0.08, metalness: 0.7 });
+  const c = document.createElement('canvas'); c.width = 512; c.height = 256; const x = c.getContext('2d')!; x.fillStyle = '#161a24'; x.fillRect(0, 0, 512, 256); x.strokeStyle = 'rgba(235,240,255,.9)'; x.lineWidth = 3;
+  for (const [cx, cy] of [[190, 120]] as [number, number][]) { for (let i = 0; i < 18; i++) { const a = (i / 18) * Math.PI * 2 + Math.sin(i * 7) * 0.2; x.beginPath(); x.moveTo(cx, cy); let px = cx, py = cy; for (let s = 1; s <= 6; s++) { px = cx + Math.cos(a + Math.sin(s * i) * 0.12) * s * 40; py = cy + Math.sin(a + Math.sin(s * i) * 0.12) * s * 40; x.lineTo(px, py); } x.stroke(); } for (let r = 22; r < 220; r += 30 + r * 0.2) { x.beginPath(); for (let i = 0; i <= 18; i++) { const a = (i / 18) * Math.PI * 2, j = r * (0.85 + 0.3 * Math.abs(Math.sin(i * 3.7 + r))); if (i) x.lineTo(cx + Math.cos(a) * j, cy + Math.sin(a) * j); else x.moveTo(cx + Math.cos(a) * j, cy + Math.sin(a) * j); } x.stroke(); } x.fillStyle = '#fff'; x.beginPath(); x.arc(cx, cy, 9, 0, 7); x.fill(); }
+  const tc = new THREE.CanvasTexture(c); tc.colorSpace = THREE.SRGBColorSpace;
+  const cracked = new THREE.MeshStandardMaterial({ map: tc, roughness: 0.2, metalness: 0.3 });
+  const pane = (pts: [number, number][]) => { const geo = extrude(pts, 0.02, 0); const p = geo.attributes.position, uv = geo.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) + 1.4) / 2.8, (p.getY(i) - 1.25) / 0.7); return add(geo, glass, 0, 0, 0.905); };
+  const rear = pane([[-0.12, 1.32], [-0.12, 1.79], [-1.3, 1.43], [-1.3, 1.32]]), front = pane([[0.02, 1.32], [1.28, 1.34], [0.02, 1.76]]);
+  const wheels = [-1.55, 1.55].flatMap((wx) => [0.82, -0.82].map((z) => { const w = new THREE.Group(); w.position.set(wx, 0.42, z); add(cyl(0.42, 0.42, 0.32, 20).rotateX(Math.PI / 2), M(0x15171d, { roughness: 0.9 }), 0, 0, 0, w); add(cyl(0.3, 0.3, 0.04, 6).rotateX(Math.PI / 2), M(0x9aa2b0, { metalness: 0.8, roughness: 0.3, flatShading: true }), 0, 0, 0.17 * Math.sign(z), w); g.add(w); return w; }));
+  add(rbox(0.03, 0.035, 1.76, 0.01), M(0xffffff, { emissive: 0xeaf4ff, emissiveIntensity: 2.4 }), 2.385, 1.0, 0);
+  add(rbox(0.03, 0.05, 1.76, 0.01), M(0xff2030, { emissive: 0xff1020, emissiveIntensity: 2 }), -2.41, 1.12, 0);
+  const pc = document.createElement('canvas'); pc.width = 300; pc.height = 88; const y = pc.getContext('2d')!; y.fillStyle = '#e9eef4'; y.fillRect(0, 0, 300, 88); y.fillStyle = '#1c55b8'; y.fillRect(0, 0, 40, 88); y.fillStyle = '#141a2a'; y.font = 'bold 60px sans-serif'; y.textAlign = 'center'; y.textBaseline = 'middle'; y.fillText('BRRR 24', 170, 48);
+  const t = new THREE.CanvasTexture(pc); t.colorSpace = THREE.SRGBColorSpace; const plate = add(new THREE.PlaneGeometry(0.6, 0.18), new THREE.MeshBasicMaterial({ map: t }), -2.42, 0.72, 0); plate.rotation.y = -Math.PI / 2;
+  // the front door skin sits on top, so that it can leave
+  const door = add(extrude([[0.05, 0.64], [0.88, 0.64], [0.88, 1.28], [0.05, 1.28]], 0.02, 0.004), steel, 0, 0, 0.912);
+  const ball = add(new THREE.SphereGeometry(0.13, 14, 10), M(0xf4f8ff, { roughness: 0.9 }), 0, -5, 0, l.scene.scene); ball.visible = false;
   g.position.set(2.75, 0, -0.2); l.scene.scene.add(g);
-  return { car: g, body, snow, door, plate: plateM, w0: win[0], w1: win[1], w2: win[2], wh0: wheels[0], wh1: wheels[2] };
+  return { car: g, body, door, plate, rear, front, ball, wh0: wheels[0], cracked: new THREE.Mesh(undefined, cracked) };
 }
 function bonusStage(n0: number, n1: number): Shot {
-  // a blow on every beat from beat 1 to 12, the van gives up piece by piece
-  const moves = ['r.chainsaw.st', 'r.chainsaw.fw', 'r.chainsaw.st', 'r.chainsaw.cr', 'u.impact', 'r.chainsaw.st', 'r.chainsaw.fw', 'r.chainsaw.sp', 'r.chainsaw.st', 'r.chainsaw.cr', 'r.chainsaw.fw', 'u.impact'];
+  // a blow on every beat from beat 1 to 12, the truck gives up piece by piece; the fourth is a snowball against the armoured glass
+  const moves = ['r.chainsaw.st', 'r.chainsaw.fw', 'r.chainsaw.st', 'u.snowball', 'u.impact', 'r.chainsaw.st', 'r.chainsaw.fw', 'r.chainsaw.sp', 'r.chainsaw.st', 'r.chainsaw.cr', 'r.chainsaw.fw', 'u.impact'];
+  const lead = (h: number) => (moves[h] === 'u.snowball' ? 16 : 7), BALL = 3, hitAt = (h: number) => (h + 1) * 24;
   return {
     at: B(n0), to: B(n1), stage: 'yard', still: true, who: [you(), foe('karen')],
-    setup: (l) => { Object.assign(l.props, minivan(l)); l.mem.squash = 1; },
+    setup: (l) => { Object.assign(l.props, steelTruck(l)); l.mem.squash = 1; },
     pose: (l) => {
-      const f = l.f, P = l.props, v = l.scene.views[0], k = Math.floor((f + 7) / 24) - 1, hitF = (k + 1) * 24, t = (f - hitF + 7) / 22;
-      const clip = k >= 0 && k < moves.length && t >= 0 && t < 1 ? moves[k] : null;
-      actor(v, { x: -0.55 + (clip === 'u.impact' ? 0.25 * Math.sin(Math.min(1, t) * Math.PI) : 0), z: 0.15, facing: 1, face: k >= 11 ? 'grin' : 'angry', active: 1, ...(clip ? { clip, t: Math.min(0.98, t) } : { pose: pose({ lean: 10, crouch: 0.2 }) }) });
-      // Karen comes to see her car
-      const kv = l.scene.views[1], kt = ease((f - 13.2 * 24) / 20); kv.override = f < 13 * 24 ? { visible: false } : { visible: true, x: mix(6.4, 5.1, kt), z: 1, facing: -1, face: 'shock', pose: pose({ lean: -8, ly: 1.7, ry: 1.75, lx: 0.4, rx: 0.3, lz: -0.3, rz: 0.4 }) };
+      const f = l.f, P = l.props, v = l.scene.views[0];
+      let clip: string | null = null, t = 0;
+      for (let h = 0; h < moves.length; h++) { const s = hitAt(h) - lead(h); if (f >= s && f < s + 22) { clip = moves[h]; t = (f - s) / 22; } }
+      actor(v, { x: -0.55 + (clip === 'u.impact' ? 0.25 * Math.sin(Math.min(1, t) * Math.PI) : 0), z: 0.15, facing: 1, face: f > hitAt(11) ? 'grin' : 'angry', active: clip === 'u.snowball' ? 0 : 1, ...(clip ? { clip, t: Math.min(0.98, t) } : { pose: pose({ lean: 10, crouch: 0.2 }) }) });
+      // the snowball: from the hand to the rear window, in nine pictures
+      const ball = P.ball as THREE.Mesh, b0 = hitAt(BALL) - 9, bt = (f - b0) / 9;
+      ball.visible = bt >= 0 && bt < 1; if (ball.visible) ball.position.set(mix(-0.25, 2.05, bt), mix(1.55, 1.52, bt) + Math.sin(bt * Math.PI) * 0.25, mix(0.45, 0.74, bt));
+      if (f === b0) sfx('snowball_throw');
+      // Karen comes to see her truck
+      const kv = l.scene.views[1], kt = ease((f - 13.2 * 24) / 20); kv.override = f < 13 * 24 ? { visible: false } : { visible: true, x: mix(5.8, 4.5, kt), z: 1.3, facing: -1, face: 'shock', pose: pose({ lean: -8, ly: 1.7, ry: 1.75, lx: 0.4, rx: 0.3, lz: -0.3, rz: 0.4 }) };
       const car = P.car as THREE.Group;
-      for (let h = 0; h < moves.length; h++) if (f === (h + 1) * 24) {
-        const s = h === 11 ? 1.6 : 1; sfx(h === 4 || h === 11 ? 'impact_hit' : 'hit_saw', 0.9); sfx(h % 3 ? 'hit_heavy' : 'hit_bonk', 0.6); l.scene.camera.shake(0.35 * s); l.scene.flash(0.25 * s);
-        l.scene.vfx.spawn(h % 2 ? 'hit_heavy' : 'hit_saw', { x: 0.55, y: 0.9 + (h % 3) * 0.25, z: 0.6, dir: 1, scale: 1.2 * s }); l.scene.vfx.spawn('snow_burst', { x: 0.7, y: 1.1, z: 0.6, dir: 1, scale: 0.9 });
-        l.mem.squash *= h === 11 ? 0.55 : 0.94; l.mem.hit = f;
-        if (h === 1) l.mem.snow = f; if (h === 3) { P.w0.visible = false; l.scene.vfx.spawn('wall_splat', { x: 1.4, y: 1.4, z: 0.9, dir: 1, scale: 0.8 }); sfx('glitch', 0.5); }
-        if (h === 5) { P.w1.visible = false; P.w2.visible = false; } if (h === 6) l.mem.door = f; if (h === 8) l.mem.wheel = f; if (h === 10) P.plate.visible = false;
-        if (h === 11) { l.scene.vfx.spawn('explosion', { x: 2.6, y: 0.9, z: 0.3, dir: 1, scale: 2.2 }); sfx('explosion'); sfx('crowd_cheer', 0.6); }
-        l.scene.vfx.word(['CRASH!', 'BONK!', 'KLONK!', 'CRUNCH!', 'BAM!', 'SMASH!', 'KLIRR!', 'WUMMS!', 'BONK!', 'RATTER!', 'KNACK!', 'KABOOM!'][h], { x: 1.2 + (h % 3) * 0.6, y: 2.3 + (h % 2) * 0.3, z: 0.8, dir: 1, scale: h === 11 ? 1.4 : 0.9 });
+      for (let h = 0; h < moves.length; h++) if (f === hitAt(h)) {
+        const s = h === 11 ? 1.6 : 1; l.mem.hit = f; l.scene.camera.shake((h === BALL ? 0.15 : 0.35) * s); l.scene.flash(0.25 * s);
+        if (h === BALL) { (P.rear as THREE.Mesh).material = (P.cracked as THREE.Mesh).material; l.scene.vfx.spawn('snowball_hit', { x: 2.05, y: 1.52, z: 0.8, dir: 1, scale: 1.1 }); sfx('snowball_hit'); sfx('guard_break', 0.9); sfx('crowd_gasp', 0.6); }
+        else {
+          sfx(h === 4 || h === 11 ? 'impact_hit' : 'hit_saw', 0.9); sfx('armor', 0.8); l.mem.squash *= h === 11 ? 0.55 : 0.95;
+          l.scene.vfx.spawn(h % 2 ? 'hit_electric' : 'hit_saw', { x: 0.45, y: 0.9 + (h % 3) * 0.25, z: 0.6, dir: 1, scale: 1.2 * s }); l.scene.vfx.spawn('hit_heavy', { x: 0.5, y: 1.1, z: 0.6, dir: 1, scale: 0.8 });
+        }
+        if (h === 5) { (P.front as THREE.Mesh).material = (P.cracked as THREE.Mesh).material; sfx('guard_break', 0.7); } if (h === 6) l.mem.door = f; if (h === 8) l.mem.wheel = f; if (h === 10) P.plate.visible = false;
+        if (h === 11) { l.scene.vfx.spawn('explosion', { x: 2.6, y: 0.9, z: 0.3, dir: 1, scale: 2.2 }); l.scene.vfx.spawn('electric_aura', { x: 2.8, y: 1, z: 0.4, dir: 1, scale: 2.4 }); sfx('explosion'); sfx('tesla_zap'); sfx('crowd_cheer', 0.6); }
+        l.scene.vfx.word(['CLANG!', 'KLONK!', 'DONG!', 'OOPS.', 'BAM!', 'KLIRR!', 'SCHEPPER!', 'CLANG!', 'BONK!', 'RATTER!', 'KNACK!', 'BZZZT!'][h], { x: 1.2 + (h % 3) * 0.6, y: 2.4 + (h % 2) * 0.3, z: 0.8, dir: 1, scale: h === 11 ? 1.4 : 0.9 });
       }
       const since = f - (l.mem.hit ?? -99), jig = since < 12 ? Math.exp(-since / 4) * Math.sin(since * 1.9) : 0;
-      car.scale.set(1 + (1 - l.mem.squash) * 0.25, l.mem.squash, 1); car.rotation.z = jig * 0.04 + (l.mem.wheel ? Math.min(0.09, (f - l.mem.wheel) * 0.01) : 0); car.position.x = 2.75 + jig * 0.05;
-      if (l.mem.snow) { const a = (f - l.mem.snow) / 60; P.snow.position.set(-0.55 - a * 1.6, Math.max(0.2, 1.98 + a * 2 - a * a * 9), a * 1.2); P.snow.rotation.z = a * 2; }
-      if (l.mem.door) { const a = (f - l.mem.door) / 60; P.door.position.set(0.55 + a * 3, Math.max(0.05, 0.78 + a * 3 - a * a * 8), 0.9 + a * 2.2); P.door.rotation.set(a * 4, a * 2, a * 3); }
-      if (l.mem.wheel) { const a = (f - l.mem.wheel) / 60; P.wh0.position.set(-1.4 - a * 3.4, 0.36 + Math.abs(Math.sin(a * 9)) * 0.3 * Math.exp(-a * 2), 0.84 + a * 1.6); P.wh0.rotation.z = a * 14; }
+      car.scale.set(1 + (1 - l.mem.squash) * 0.25, l.mem.squash, 1); car.rotation.z = jig * 0.03 + (l.mem.wheel ? Math.min(0.09, (f - l.mem.wheel) * 0.01) : 0); car.position.x = 2.75 + jig * 0.04;
+      if (l.mem.door) { const a = (f - l.mem.door) / 60; P.door.position.set(a * 3, Math.max(-0.6, a * 3 - a * a * 8), 0.912 + a * 2.2); P.door.rotation.set(a * 4, a * 2, a * 3); }
+      if (l.mem.wheel) { const a = (f - l.mem.wheel) / 60; P.wh0.position.set(-1.55 - a * 3.4, 0.42 + Math.abs(Math.sin(a * 9)) * 0.3 * Math.exp(-a * 2), 0.82 + a * 1.6); P.wh0.rotation.z = a * 14; }
     },
-    cam: (l) => ({ x: 1.35, y: 1.25, dist: mix(7.4, 6.7, l.f / l.n), yaw: 4, pitch: 4, fov: 34 }),
+    cam: (l) => ({ x: 1.9, y: 1.3, dist: mix(8, 7.3, l.f / l.n), yaw: 4, pitch: 4, fov: 34 }),
     over: (p, n) => {
-      const k = Math.floor(p / 24), done = p > 12.2 * 24;
+      const k = Math.floor(p / 24), done = p > 12.2 * 24, gl = p - hitAt(BALL);
       return sf('Bonus Stage', { y: 11, size: 10, rot: -3, g: FIRE, scale: slam(p, 7), op: p < 30 ? 1 : Math.max(0, 1 - (p - 30) / 8) })
         + (p > 40 ? arcade(`TIME ${String(Math.max(0, 30 - k * 2)).padStart(2, '0')}`, { x: 50, y: 7, size: 5, color: '#fff' }) : '')
-        + (done ? sf('Perfect!', { x: 34, y: 24, size: 12, rot: -6, g: GOLD, scale: slam(p - 12.2 * 24, 6) }) + text('Emissions: −100 %', { x: 34, y: 38, size: 5.2, rot: -3, box: GRN, scale: slam(p - 12.6 * 24, 5) }) : '')
-        + (p > 13.6 * 24 ? `<div style="position:absolute;right:4%;top:44%;max-width:48vh;background:#fff;border:.5vh solid ${INK};border-radius:2vh;padding:1.6vh 2.4vh;font:800 4vh/1.15 'Barlow Condensed';color:${INK};text-transform:uppercase;transform:rotate(2deg) scale(${Math.min(1, slam(p - 13.6 * 24, 5))})">I want to speak to your manufacturer!</div>` : '')
+        + (gl >= 2 && gl < 70 ? text('Armoured glass ✘', { x: 50, y: 24, size: 5.6, rot: -3, box: RED, scale: slam(gl - 2, 5), op: gl < 62 ? 1 : (70 - gl) / 8 }) : '')
+        + (done ? sf('Perfect!', { x: 34, y: 24, size: 12, rot: -6, g: GOLD, scale: slam(p - 12.2 * 24, 6) }) + text('Panel gaps: fixed.', { x: 34, y: 38, size: 5.2, rot: -3, box: GRN, scale: slam(p - 12.6 * 24, 5) }) : '')
+        + (p > 13.6 * 24 ? `<div style="position:absolute;right:4%;top:40%;max-width:48vh;background:#fff;border:.5vh solid ${INK};border-radius:2vh;padding:1.6vh 2.4vh;font:800 4vh/1.15 'Barlow Condensed';color:${INK};text-transform:uppercase;transform:rotate(2deg) scale(${Math.min(1, slam(p - 13.6 * 24, 5))})">I want to speak to your manufacturer!</div>` : '')
         + black((p - n + 4) / 4);
     },
   };
