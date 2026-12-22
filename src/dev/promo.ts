@@ -17,7 +17,7 @@ import { params } from './viewer.ts';
 import { cone, type Cam, type Film, type Live, type Shot } from './promo-kit.ts';
 import { filmPylon } from './promo-pylon.ts';
 import { filmRage } from './promo-rage.ts';
-import { filmArcade } from './promo-arcade.ts';
+import { filmArcade, filmArcade30 } from './promo-arcade.ts';
 
 // ------------------------------------------------------------------------------------------------ the machine
 class Script implements Source {
@@ -31,7 +31,7 @@ const hudBox = document.createElement('div'), over = document.createElement('div
 const style = document.createElement('style'); style.textContent = '.calls,.perks,.hud-extra,.center{visibility:hidden!important}'; document.head.append(style);
 await Promise.all([loadCore(), document.fonts.load('40px Anton'), document.fonts.load('600 40px "Barlow Condensed"'), document.fonts.load('800 40px "Barlow Condensed"')]);
 
-const FILMS: Record<string, () => Film> = { rage: filmRage, arcade: filmArcade }, FILM: Film = FILMS[params.get('film') ?? '']?.() ?? filmPylon();
+const FILMS: Record<string, () => Film> = { rage: filmRage, arcade: filmArcade, arcade30: filmArcade30 }, FILM: Film = FILMS[params.get('film') ?? '']?.() ?? filmPylon();
 const frames = Math.round(FILM.len * 60), cut = (s: number) => Math.round(s * 60);
 let now = 0, rnd = 1; performance.now = () => now * (1000 / 60); Math.random = () => { rnd = (rnd * 48271) % 2147483647; return rnd / 2147483647; };
 const log: object[] = []; let logging = false;

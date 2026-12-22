@@ -264,36 +264,41 @@ function steelTruck(l: Live): Record<string, THREE.Object3D> {
   g.position.set(2.75, 0, -0.2); l.scene.scene.add(g);
   return { car: g, body, door, plate, rear, front, ball, wh0: wheels[0], cracked: new THREE.Mesh(undefined, cracked) };
 }
-function bonusStage(n0: number, n1: number): Shot {
-  // a blow on every beat from beat 1 to 12, the truck gives up piece by piece; the fourth is a snowball against the armoured glass
-  const moves = ['r.chainsaw.st', 'r.chainsaw.fw', 'r.chainsaw.st', 'u.snowball', 'u.impact', 'r.chainsaw.st', 'r.chainsaw.fw', 'r.chainsaw.sp', 'r.chainsaw.st', 'r.chainsaw.cr', 'r.chainsaw.fw', 'u.impact'];
-  const lead = (h: number) => (moves[h] === 'u.snowball' ? 16 : 7), BALL = 3, hitAt = (h: number) => (h + 1) * 24;
+/** a blow: picture of the hit, the move, what breaks */
+type Blow = [number, string, ('ball' | 'glass2' | 'door' | 'wheel' | 'plate' | 'final')[], string];
+/** the long version: a blow on every beat from beat 1 to 12; the fourth is a snowball against the armoured glass */
+const BONUS_LONG: Blow[] = (['r.chainsaw.st', 'r.chainsaw.fw', 'r.chainsaw.st', 'u.snowball', 'u.impact', 'r.chainsaw.st', 'r.chainsaw.fw', 'r.chainsaw.sp', 'r.chainsaw.st', 'r.chainsaw.cr', 'r.chainsaw.fw', 'u.impact'] as const)
+  .map((m, h) => [(h + 1) * 24, m, ({ 3: ['ball'], 5: ['glass2'], 6: ['door'], 8: ['wheel'], 10: ['plate'], 11: ['final'] } as Record<number, Blow[2]>)[h] ?? [], ['CLANG!', 'KLONK!', 'DONG!', 'OOPS.', 'BAM!', 'KLIRR!', 'SCHEPPER!', 'CLANG!', 'BONK!', 'RATTER!', 'KNACK!', 'BZZZT!'][h]]);
+function bonusStage(n0: number, n1: number, blows: Blow[] = BONUS_LONG, o: { time?: boolean; karen?: number; title?: number } = { time: true, karen: 24, title: 30 }): Shot {
+  const lead = (b: Blow) => (b[1] === 'u.snowball' ? 16 : 7), has = (b: Blow, x: Blow[2][number]) => b[2].includes(x);
+  const ballAt = blows.find((b) => has(b, 'ball'))?.[0] ?? -999, F = blows.find((b) => has(b, 'final'))?.[0] ?? 999, K = F + (o.karen ?? 24);
   return {
     at: B(n0), to: B(n1), stage: 'yard', still: true, who: [you(), foe('karen')],
     setup: (l) => { Object.assign(l.props, steelTruck(l)); l.mem.squash = 1; },
     pose: (l) => {
       const f = l.f, P = l.props, v = l.scene.views[0];
       let clip: string | null = null, t = 0;
-      for (let h = 0; h < moves.length; h++) { const s = hitAt(h) - lead(h); if (f >= s && f < s + 22) { clip = moves[h]; t = (f - s) / 22; } }
-      actor(v, { x: -0.55 + (clip === 'u.impact' ? 0.25 * Math.sin(Math.min(1, t) * Math.PI) : 0), z: 0.15, facing: 1, face: f > hitAt(11) ? 'grin' : 'angry', active: clip === 'u.snowball' ? 0 : 1, ...(clip ? { clip, t: Math.min(0.98, t) } : { pose: pose({ lean: 10, crouch: 0.2 }) }) });
+      for (const b of blows) { const s = b[0] - lead(b); if (f >= s && f < s + 22) { clip = b[1]; t = (f - s) / 22; } }
+      actor(v, { x: -0.55 + (clip === 'u.impact' ? 0.25 * Math.sin(Math.min(1, t) * Math.PI) : 0), z: 0.15, facing: 1, face: f > F ? 'grin' : 'angry', active: clip === 'u.snowball' ? 0 : 1, ...(clip ? { clip, t: Math.min(0.98, t) } : { pose: pose({ lean: 10, crouch: 0.2 }) }) });
       // the snowball: from the hand to the rear window, in nine pictures
-      const ball = P.ball as THREE.Mesh, b0 = hitAt(BALL) - 9, bt = (f - b0) / 9;
+      const ball = P.ball as THREE.Mesh, b0 = ballAt - 9, bt = (f - b0) / 9;
       ball.visible = bt >= 0 && bt < 1; if (ball.visible) ball.position.set(mix(-0.25, 2.05, bt), mix(1.55, 1.52, bt) + Math.sin(bt * Math.PI) * 0.25, mix(0.45, 0.74, bt));
       if (f === b0) sfx('snowball_throw');
       // Karen comes to see her truck
-      const kv = l.scene.views[1], kt = ease((f - 13.2 * 24) / 20); kv.override = f < 13 * 24 ? { visible: false } : { visible: true, x: mix(5.8, 4.5, kt), z: 1.3, facing: -1, face: 'shock', pose: pose({ lean: -8, ly: 1.7, ry: 1.75, lx: 0.4, rx: 0.3, lz: -0.3, rz: 0.4 }) };
+      const kv = l.scene.views[1], kt = ease((f - K - 5) / 20); kv.override = f < K ? { visible: false } : { visible: true, x: mix(5.8, 4.5, kt), z: 1.3, facing: -1, face: 'shock', pose: pose({ lean: -8, ly: 1.7, ry: 1.75, lx: 0.4, rx: 0.3, lz: -0.3, rz: 0.4 }) };
       const car = P.car as THREE.Group;
-      for (let h = 0; h < moves.length; h++) if (f === hitAt(h)) {
-        const s = h === 11 ? 1.6 : 1; l.mem.hit = f; l.scene.camera.shake((h === BALL ? 0.15 : 0.35) * s); l.scene.flash(0.25 * s);
-        if (h === BALL) { (P.rear as THREE.Mesh).material = (P.cracked as THREE.Mesh).material; l.scene.vfx.spawn('snowball_hit', { x: 2.05, y: 1.52, z: 0.8, dir: 1, scale: 1.1 }); sfx('snowball_hit'); sfx('guard_break', 0.9); sfx('crowd_gasp', 0.6); }
+      blows.forEach((b, h) => {
+        if (f !== b[0]) return;
+        const fin = has(b, 'final'), s = fin ? 1.6 : 1; l.mem.hit = f; l.scene.camera.shake((has(b, 'ball') ? 0.15 : 0.35) * s); l.scene.flash(0.25 * s);
+        if (has(b, 'ball')) { (P.rear as THREE.Mesh).material = (P.cracked as THREE.Mesh).material; l.scene.vfx.spawn('snowball_hit', { x: 2.05, y: 1.52, z: 0.8, dir: 1, scale: 1.1 }); sfx('snowball_hit'); sfx('guard_break', 0.9); sfx('crowd_gasp', 0.6); }
         else {
-          sfx(h === 4 || h === 11 ? 'impact_hit' : 'hit_saw', 0.9); sfx('armor', 0.8); l.mem.squash *= h === 11 ? 0.55 : 0.95;
+          sfx(b[1] === 'u.impact' ? 'impact_hit' : 'hit_saw', 0.9); sfx('armor', 0.8); l.mem.squash *= fin ? 0.55 : 0.95;
           l.scene.vfx.spawn(h % 2 ? 'hit_electric' : 'hit_saw', { x: 0.45, y: 0.9 + (h % 3) * 0.25, z: 0.6, dir: 1, scale: 1.2 * s }); l.scene.vfx.spawn('hit_heavy', { x: 0.5, y: 1.1, z: 0.6, dir: 1, scale: 0.8 });
         }
-        if (h === 5) { (P.front as THREE.Mesh).material = (P.cracked as THREE.Mesh).material; sfx('guard_break', 0.7); } if (h === 6) l.mem.door = f; if (h === 8) l.mem.wheel = f; if (h === 10) P.plate.visible = false;
-        if (h === 11) { l.scene.vfx.spawn('explosion', { x: 2.6, y: 0.9, z: 0.3, dir: 1, scale: 2.2 }); l.scene.vfx.spawn('electric_aura', { x: 2.8, y: 1, z: 0.4, dir: 1, scale: 2.4 }); sfx('explosion'); sfx('tesla_zap'); sfx('crowd_cheer', 0.6); }
-        l.scene.vfx.word(['CLANG!', 'KLONK!', 'DONG!', 'OOPS.', 'BAM!', 'KLIRR!', 'SCHEPPER!', 'CLANG!', 'BONK!', 'RATTER!', 'KNACK!', 'BZZZT!'][h], { x: 1.2 + (h % 3) * 0.6, y: 2.4 + (h % 2) * 0.3, z: 0.8, dir: 1, scale: h === 11 ? 1.4 : 0.9 });
-      }
+        if (has(b, 'glass2')) { (P.front as THREE.Mesh).material = (P.cracked as THREE.Mesh).material; sfx('guard_break', 0.7); } if (has(b, 'door')) l.mem.door = f; if (has(b, 'wheel')) l.mem.wheel = f; if (has(b, 'plate')) P.plate.visible = false;
+        if (fin) { l.scene.vfx.spawn('explosion', { x: 2.6, y: 0.9, z: 0.3, dir: 1, scale: 2.2 }); l.scene.vfx.spawn('electric_aura', { x: 2.8, y: 1, z: 0.4, dir: 1, scale: 2.4 }); sfx('explosion'); sfx('tesla_zap'); sfx('crowd_cheer', 0.6); }
+        l.scene.vfx.word(b[3], { x: 1.2 + (h % 3) * 0.6, y: 2.4 + (h % 2) * 0.3, z: 0.8, dir: 1, scale: fin ? 1.4 : 0.9 });
+      });
       const since = f - (l.mem.hit ?? -99), jig = since < 12 ? Math.exp(-since / 4) * Math.sin(since * 1.9) : 0;
       car.scale.set(1 + (1 - l.mem.squash) * 0.25, l.mem.squash, 1); car.rotation.z = jig * 0.03 + (l.mem.wheel ? Math.min(0.09, (f - l.mem.wheel) * 0.01) : 0); car.position.x = 2.75 + jig * 0.04;
       if (l.mem.door) { const a = (f - l.mem.door) / 60; P.door.position.set(a * 3, Math.max(-0.6, a * 3 - a * a * 8), 0.912 + a * 2.2); P.door.rotation.set(a * 4, a * 2, a * 3); }
@@ -301,12 +306,12 @@ function bonusStage(n0: number, n1: number): Shot {
     },
     cam: (l) => ({ x: 1.9, y: 1.3, dist: mix(8, 7.3, l.f / l.n), yaw: 4, pitch: 4, fov: 34 }),
     over: (p, n) => {
-      const k = Math.floor(p / 24), done = p > 12.2 * 24, gl = p - hitAt(BALL);
-      return sf('Bonus Stage', { y: 11, size: 10, rot: -3, g: FIRE, scale: slam(p, 7), op: p < 30 ? 1 : Math.max(0, 1 - (p - 30) / 8) })
-        + (p > 40 ? arcade(`TIME ${String(Math.max(0, 30 - k * 2)).padStart(2, '0')}`, { x: 50, y: 7, size: 5, color: '#fff' }) : '')
+      const k = Math.floor(p / 24), gl = p - ballAt, T = o.title ?? 30;
+      return sf('Bonus Stage', { y: 11, size: 10, rot: -3, g: FIRE, scale: slam(p, 7), op: p < T ? 1 : Math.max(0, 1 - (p - T) / 8) })
+        + (o.time && p > 40 ? arcade(`TIME ${String(Math.max(0, 30 - k * 2)).padStart(2, '0')}`, { x: 50, y: 7, size: 5, color: '#fff' }) : '')
         + (gl >= 2 && gl < 70 ? text('Armoured glass ✘', { x: 50, y: 24, size: 5.6, rot: -3, box: RED, scale: slam(gl - 2, 5), op: gl < 62 ? 1 : (70 - gl) / 8 }) : '')
-        + (done ? sf('Perfect!', { x: 34, y: 24, size: 12, rot: -6, g: GOLD, scale: slam(p - 12.2 * 24, 6) }) + text('Panel gaps: fixed.', { x: 34, y: 38, size: 5.2, rot: -3, box: GRN, scale: slam(p - 12.6 * 24, 5) }) : '')
-        + (p > 13.6 * 24 ? `<div style="position:absolute;right:4%;top:40%;max-width:48vh;background:#fff;border:.5vh solid ${INK};border-radius:2vh;padding:1.6vh 2.4vh;font:800 4vh/1.15 'Barlow Condensed';color:${INK};text-transform:uppercase;transform:rotate(2deg) scale(${Math.min(1, slam(p - 13.6 * 24, 5))})">I want to speak to your manufacturer!</div>` : '')
+        + (p > F + 5 ? sf('Perfect!', { x: 34, y: 24, size: 12, rot: -6, g: GOLD, scale: slam(p - F - 5, 6) }) + text('Panel gaps: fixed.', { x: 34, y: 38, size: 5.2, rot: -3, box: GRN, scale: slam(p - F - 14, 5) }) : '')
+        + (p > K + 14 ? `<div style="position:absolute;right:4%;top:40%;max-width:48vh;background:#fff;border:.5vh solid ${INK};border-radius:2vh;padding:1.6vh 2.4vh;font:800 4vh/1.15 'Barlow Condensed';color:${INK};text-transform:uppercase;transform:rotate(2deg) scale(${Math.min(1, slam(p - K - 14, 5))})">I want to speak to your manufacturer!</div>` : '')
         + black((p - n + 4) / 4);
     },
   };
@@ -340,6 +345,29 @@ const call = (s: string, g: string, at = 10, o: Big = {}) => (p: number) => sf(s
 const tag = (s: string, box: string, at = 6) => (p: number) => text(s, { x: 30, y: 86, size: 8.5, box, scale: slam(p - at, 6) });
 const both = (...f: ((p: number, n: number) => string)[]) => (p: number, n: number) => f.map((x) => x(p, n)).join('');
 const D2 = 252;
+
+/** the motion inputs of other games, faster and faster: twelve cuts from beat 320 to 336 */
+const inputCuts = (): Shot[] => ([
+  [320, 322, { who: [plain({ armR: 'glove' }), foe('chad')], stage: 'factory', a: '40:RA' }],
+  [322, 324, { who: [plain({ armR: 'bat' }), foe('nils')], stage: 'market', a: '40:RA' }],
+  [324, 326, { who: [plain({ armR: 'pan' }), foe('dennis')], stage: 'summit', a: '40:RA+R' }],
+  [326, 328, { who: [plain({ armR: 'tree' }), foe('paul')], stage: 'yard', a: '40:RA', dist: 1.6 }],
+  [328, 329, { who: [plain({ armR: 'fish' }), foe('karen')], stage: 'market', a: '40:RA' }],
+  [329, 330, { who: [plain({ armR: 'sword' }), foe('harry')], stage: 'factory', a: '40:RA' }],
+  [330, 331, { who: [plain({ armR: 'cane' }), foe('bernd')], stage: 'yard', a: '40:RA+R' }],
+  [331, 332, { who: [plain({ armR: 'chicken' }), foe('frostine')], stage: 'summit', a: '40:RA' }],
+  [332, 333, { who: [plain({ armR: 'chainsaw' }), foe('dennis')], stage: 'basement', a: '40:RA' }],
+  [333, 334, { who: [plain({ armR: 'glove' }), foe('klaus')], stage: 'market', a: '40:RA' }],
+  [334, 335, { who: [plain({ armR: 'bat' }), foe('steve')], stage: 'factory', a: '40:RA' }],
+  [335, 336, { who: [plain({ armR: 'tree' }), foe('guenther')], stage: 'yard', a: '40:RA', dist: 1.6 }],
+] as [number, number, Partial<Shot>][]).map(([a, b, o], i) => fight(a, b, { dist: 1.3, beat: { e: 'hit', lead: i < 4 ? 10 : 6 }, ...o }));
+/** what goes over them, p frames after beat 320 */
+function inputOver(p: number): string {
+  const k = Math.floor(p / 48), seqs = [['↓', '↘', '→', '+', 'P'], ['→', '↓', '↘', '+', 'P'], ['↓', '↘', '→', '↓', '↘', '→', '+', 'P'], ['→', '↘', '↓', '↙', '←', '→', '+', 'PPP']];
+  if (k < 4) return pad(seqs[k], { y: 20, scale: Math.min(1, slam(p % 48, 5)) * (k === 3 ? 0.86 : 1) });
+  const q = p - 192;
+  return pad(seqs[3], { y: 20, scale: 0.86, strike: true }) + sf('Snowmen have no thumbs.', { y: 46, size: 9, rot: -4, g: FIRE, scale: slam(q, 5) }) + (q >= 96 ? text('One button. Done.', { y: 64, size: 7, rot: 3, box: GRN, scale: slam(q - 96, 5) }) : '');
+}
 
 export function filmArcade(): Film {
   const shots: Shot[] = [
@@ -470,20 +498,7 @@ export function filmArcade(): Film {
       over: (p) => text('Season Pass 4: 39.99', { x: 50, y: 22, size: 7, rot: -4, box: PUR, scale: slam(p, 5) }) + (p >= 48 ? sf('Nope.', { x: 50, y: 22, size: 15, rot: -12, g: FIRE, scale: slam(p - 48, 5) }) : '')
         + (p >= 96 ? text('All fighters included', { x: 50, y: 74, size: 6.2, rot: 2, box: GRN, scale: slam(p - 96, 5) }) : '') + (p >= 144 ? text('Pay in coal. Earned by punching.', { x: 50, y: 86, size: 4.6, rot: -1, box: INK, color: YEL, scale: slam(p - 144, 5) }) : '') },
     // ---------------------------------------------------------------------------------------- the inputs of other games, faster and faster
-    ...([
-      [320, 322, { who: [plain({ armR: 'glove' }), foe('chad')], stage: 'factory', a: '40:RA' }],
-      [322, 324, { who: [plain({ armR: 'bat' }), foe('nils')], stage: 'market', a: '40:RA' }],
-      [324, 326, { who: [plain({ armR: 'pan' }), foe('dennis')], stage: 'summit', a: '40:RA+R' }],
-      [326, 328, { who: [plain({ armR: 'tree' }), foe('paul')], stage: 'yard', a: '40:RA', dist: 1.6 }],
-      [328, 329, { who: [plain({ armR: 'fish' }), foe('karen')], stage: 'market', a: '40:RA' }],
-      [329, 330, { who: [plain({ armR: 'sword' }), foe('harry')], stage: 'factory', a: '40:RA' }],
-      [330, 331, { who: [plain({ armR: 'cane' }), foe('bernd')], stage: 'yard', a: '40:RA+R' }],
-      [331, 332, { who: [plain({ armR: 'chicken' }), foe('frostine')], stage: 'summit', a: '40:RA' }],
-      [332, 333, { who: [plain({ armR: 'chainsaw' }), foe('dennis')], stage: 'basement', a: '40:RA' }],
-      [333, 334, { who: [plain({ armR: 'glove' }), foe('klaus')], stage: 'market', a: '40:RA' }],
-      [334, 335, { who: [plain({ armR: 'bat' }), foe('steve')], stage: 'factory', a: '40:RA' }],
-      [335, 336, { who: [plain({ armR: 'tree' }), foe('guenther')], stage: 'yard', a: '40:RA', dist: 1.6 }],
-    ] as [number, number, Partial<Shot>][]).map(([a, b, o], i) => fight(a, b, { dist: 1.3, beat: { e: 'hit', lead: i < 4 ? 10 : 6 }, ...o })),
+    ...inputCuts(),
     // ---------------------------------------------------------------------------------------- last drop: punchlines only
     fight(336, 338, { who: [plain({ armR: 'tree' }), foe('chad')], stage: 'yard', ...film(24) }),
     fight(338, 340, { who: [plain({ armR: 'bat' }), foe('karen')], stage: 'market', ...film(24) }),
@@ -504,13 +519,77 @@ export function filmArcade(): Film {
     len: 146, shots,
     over: (f) => {
       const t = f / 60;
-      // the joystick lesson runs over eight cuts
-      if (t >= B(320) && t < B(336)) {
-        const p = f - Math.round(B(320) * 60), k = Math.floor(p / 48), seqs = [['↓', '↘', '→', '+', 'P'], ['→', '↓', '↘', '+', 'P'], ['↓', '↘', '→', '↓', '↘', '→', '+', 'P'], ['→', '↘', '↓', '↙', '←', '→', '+', 'PPP']];
-        if (k < 4) return pad(seqs[k], { y: 20, scale: Math.min(1, slam(p % 48, 5)) * (k === 3 ? 0.86 : 1) });
-        const q = p - 192;
-        return pad(seqs[3], { y: 20, scale: 0.86, strike: true }) + sf('Snowmen have no thumbs.', { y: 46, size: 9, rot: -4, g: FIRE, scale: slam(q, 5) }) + (q >= 96 ? text('One button. Done.', { y: 64, size: 7, rot: 3, box: GRN, scale: slam(q - 96, 5) }) : '');
+      if (t >= B(320) && t < B(336)) return inputOver(f - Math.round(B(320) * 60));
+      return '';
+    },
+  };
+}
+
+// ------------------------------------------------------------------------------------------------ the 30 second cut
+// One unbroken piece of the song, from beat 284 (the last phrase of the second drop) to the end of the file: the music
+// is never cut. Every shot is placed on the song's own beats and then moved to the start of the clip.
+const T0 = B(284), SONG_END = 143.2;
+export const CLIP_LEN = SONG_END - T0;
+export function filmArcade30(): Film {
+  /** a cut of one beat whose blow lands right on the beat */
+  const slap = (n: number, o: Partial<Shot>) => fight(n, n + 1, { a: '40:RA', beat: { e: 'hit', lead: 3 }, ...o });
+  const song: Shot[] = [
+    // ---------------------------------------------------------------------------------------- the drop, the title, its many editions
+    slap(284, { who: [plain({ armR: 'chainsaw' }), foe('santa')], stage: 'factory' }),
+    slap(285, { who: [plain({ armR: 'tree', hat: 'viking' }), foe('chad')], dist: 1.6 }),
+    slap(286, { who: [plain({ armR: 'bat', hat: 'cap' }), foe('karen')], stage: 'market' }),
+    slap(287, { who: [plain({ armR: 'glove', head: 'pot' }), foe('bernd')], stage: 'summit', a: '40:IM', dist: 1.8 }),
+    slap(288, { who: [plain({ armR: 'pan', hat: 'chef' }), foe('harry')], stage: 'factory' }),
+    slap(289, { who: [plain({ armR: 'sword', base: 'tracks' }), foe('klaus')], stage: 'summit' }),
+    slap(290, { who: [plain({ armR: 'fish', hat: 'party' }), foe('frostine')], stage: 'market' }),
+    slap(291, { who: [plain({ armR: 'chicken', head: 'chili' }), foe('dennis')], stage: 'basement' }),
+    slap(292, { who: [plain({ armR: 'cane', back: 'rocket' }), foe('steve')], stage: 'basement' }),
+    // ---------------------------------------------------------------------------------------- the break of the drop: the system, every blow on an offbeat
+    fight(293, 295, { who: [plain({ armR: 'pan' }), foe('dennis', { armR: 'bat' })], stage: 'market', a: '46:PA*20', b: '40:SP+L', dist: 1.4, beat: { e: 'parry', lead: 12 }, hud: true, over: call('Perfect<br>Parry', ICY, 12, { size: 10 }) }),
+    fight(295, 297, { who: [plain({ armR: 'tree' }), foe('nils')], stage: 'yard', a: '56:RA', b: '40:RA', dist: 2.4, beat: { e: 'hit', counter: 2, lead: 12 }, hud: true, over: call('Punish<br>Counter', FIRE, 12, { size: 10 }) }),
+    fight(297, 299, { who: [plain({ armR: 'glove' }), foe('harry')], stage: 'factory', prep: (w) => { w.f[1].frost = 120; }, b: '30:PA*80', a: '40:RA;62:RA;84:RA', dist: 1.3, beat: { e: 'state', s: 'burnout', lead: 12 }, hud: true, over: both(call('<s style="text-decoration-thickness:.12em">Burnout</s>', CHROME, 10, { size: 8, y: 22 }), call('Meltdown', ICY, 20, { y: 36, size: 12 })) }),
+    { ...fight(299, 301, { who: [plain({ armR: 'glove', head: 'pot' }), foe('bernd')], stage: 'summit', a: '40:IM', dist: 1.8, beat: { e: 'hit', lead: 12 }, over: call('Snow Impact', CHROME, 12, { size: 10 }) }), to: B(301) - 8 / 60 },
+    // ---------------------------------------------------------------------------------------- two huge hits in the song: the first blow and the end of the truck
+    { ...bonusStage(301, 314, [
+      [8, 'u.impact', [], 'CLANG!'], [32, 'r.chainsaw.st', [], 'KLONK!'], [56, 'u.snowball', ['ball'], 'OOPS.'], [80, 'r.chainsaw.fw', [], 'DONG!'],
+      [104, 'r.chainsaw.cr', ['glass2'], 'KLIRR!'], [128, 'r.chainsaw.sp', ['door'], 'SCHEPPER!'], [152, 'r.chainsaw.st', ['wheel', 'plate'], 'BONK!'], [173, 'u.impact', ['final'], 'BZZZT!'],
+    ], { time: true, karen: 22, title: 30 }), at: B(301) - 8 / 60 },
+    // ---------------------------------------------------------------------------------------- the quiet bars: the climate summit
+    { at: B(314), to: B(320), stage: 'summit', still: true, heat: 0.6, who: [you(), foe('sun')], setup: (l) => hideAll(l), pose: (l) => { l.w.f[1].hp = Math.round(l.w.defs[1].maxHp * 0.5); if (l.f === 6) sfx('jet_flyby'); },
+      cam: (l) => ({ x: mix(7, 10.5, l.f / l.n), y: 5.6, z: -36, dist: 30, yaw: mix(-8, 6, l.f / l.n), pitch: -3, fov: 30 }),
+      over: (p) => sf('900 delegates', { x: 50, y: 24, size: 9, rot: -3, g: CHROME, scale: slam(p - 4, 5) }) + (p >= 58 ? sf('900 private jets', { x: 50, y: 76, size: 10, rot: -3, g: FIRE, scale: slam(p - 58, 6) }) : '') },
+    // ---------------------------------------------------------------------------------------- the build: other games' inputs
+    ...inputCuts(),
+    // ---------------------------------------------------------------------------------------- last drop: punchlines, a dance, the final boss
+    fight(336, 338, { who: [plain({ armR: 'tree' }), foe('chad')], stage: 'yard', ...film(24) }),
+    fight(338, 340, { who: [plain({ armR: 'bat' }), foe('karen')], stage: 'market', ...film(24) }),
+    fight(340, 342, { who: [plain({ armR: 'chicken' }), foe('frostine')], stage: 'summit', ...film(24) }),
+    { at: B(342), to: B(346), stage: 'yard', still: true, who: [plain({ armR: 'chainsaw', hat: 'crown' }), foe('karen')], extras: ['chad', 'dennis', 'nils', 'harry', 'bernd', 'frostine', 'paul', 'sloppy', 'klaus'].map((i) => ({ def: foe(i) })),
+      pose: (l) => { const ph = l.f / 24; actor(l.scene.views[0], { x: 0, z: 0.75, facing: 1, face: 'grin', active: 1, pose: dance(ph, 0, 1) }); [l.scene.views[1], ...l.extras].forEach((v, i) => { const row = i < 4 ? 0 : 1, k = row ? i - 4 : i, n = row ? 6 : 4, x = row ? (k - (n - 1) / 2) * 1.55 : [-2.5, -1.25, 1.25, 2.5][k]; actor(v, { x, z: row ? -1.5 : -0.25, facing: x > 0 ? -1 : 1, face: 'grin', pose: dance(ph, i + 1) }); }); },
+      cam: orbit({ x: 0, y: 1.25, dist: 5.6, yaw: -12, pitch: 5, fov: 36 }, { dist: 1, yaw: 22 }), over: (p) => sf('All included', { y: 18, size: 11, rot: -4, g: GOLD, scale: slam(p, 6) }) + (p >= 40 ? text('No DLC. No season pass.', { y: 84, size: 5.4, rot: 2, box: GRN, scale: slam(p - 40, 5) }) : '') },
+    fight(346, 352, { who: [plain({ armR: 'tree', hat: 'crown' }), foe('sun')], stage: 'summit', prep: (w) => { w.f[1].phase = 2; }, heat: 1, hp: [undefined, 60], a: '80:RA', dist: 1.5, beat: { e: 'ko', lead: 48 }, hud: true,
+      cam: (l) => (l.f < 62 ? null : { x: 0.6, y: 1.4, dist: mix(5, 6.4, ease((l.f - 62) / 80)), yaw: mix(-4, -16, ease((l.f - 62) / 90)), pitch: 4, fov: 36 }),
+      over: (p) => (p >= 48 ? sf('K.O.', { y: 40, size: 34, rot: -4, g: FIRE, scale: slam(p - 48, 8), op: p < 80 ? 1 : Math.max(0, 1 - (p - 80) / 8) }) + flash(p - 48, 12) : '') + (p >= 86 ? sf('The winter is saved.', { y: 30, size: 9, rot: -3, g: ICY, scale: slam(p - 86, 6) }) : '') + (p >= 112 ? text('(until March)', { y: 44, size: 5, rot: -2, box: INK, scale: slam(p - 112, 5) }) : '') }),
+    // ---------------------------------------------------------------------------------------- the hard stop of the song and its last spoken line
+    { at: B(352), to: SONG_END, stage: 'yard', still: true, who: [plain({ armR: 'chainsaw', armL: 'fish' }), foe('paul')],
+      pose: (l) => { face(l, 'smug', { twist: -60, hturn: 46, rx: 0.2, ry: 1.75, rz: 0.55, rp: 85, lx: 0.2, ly: 1.5, lz: -0.6, lp: 80 }); l.scene.views[0].override!.active = 1; if (l.f === 0) { sfx('stamp'); sfx('impact_hit', 0.6); } },
+      cam: (l) => ({ x: 0, y: 1.15, dist: mix(4.5, 4, l.f / l.n), yaw: 6, pitch: -2, fov: 34 }),
+      over: (p) => black(0.55) + logo({ y: 34, w: 92, scale: slam(p, 8) }) + flash(p, 8) + (p > 10 ? text('Play it free in your browser', { y: 70, size: 7, rot: 0, color: YEL, scale: Math.min(1, slam(p - 10)) }) : '') + (p > 34 ? text('No DLC · no season pass · just coal', { y: 81, size: 4.4, rot: 0, scale: Math.min(1, slam(p - 34, 5)) }) : '') + (p > 52 ? text('Winter GenJam 2026', { y: 90, size: 4.2, rot: 0, color: ICE }) : '') + scan(0.25) },
+  ];
+  const shots = song.map((s) => ({ ...s, at: Math.max(0, s.at - T0), to: s.to - T0 }));
+  return {
+    len: CLIP_LEN, shots,
+    over: (f) => {
+      // the title and all its editions, one stamp per eighth note of the drop
+      if (f < 9 * 24) {
+        const st = (k: number, s: string, o: Big & { box?: string }) => (f >= k * 24 ? (o.box ? text(s, { x: o.x, y: o.y, size: o.size, rot: o.rot, box: o.box, color: '#fff', scale: slam(f - k * 24, 5) }) : sf(s, { ...o, scale: slam(f - k * 24, 5) })) : '');
+        return black(0.42) + logo({ y: 40, w: 84, scale: slam(f, 8) }) + flash(f, 8)
+          + st(1, 'II', { x: 79, y: 27, size: 22, rot: -8, g: FIRE }) + st(2, 'Turbo', { x: 22, y: 64, size: 6.5, rot: -7, box: RED }) + st(2.5, 'Hyper', { x: 77, y: 60, size: 6.5, rot: 6, box: BLU })
+          + st(3, 'Championship Edition', { x: 50, y: 74, size: 5.2, rot: -2, box: PUR }) + st(4, 'Alpha 3', { x: 20, y: 18, size: 6, rot: -10, box: ORA }) + st(4.5, 'Ultra', { x: 84, y: 84, size: 6, rot: 8, box: INK })
+          + st(5, '6', { x: 90, y: 30, size: 28, rot: 8, g: GOLD }) + (f >= 6 * 24 ? text('(same game, new hats)', { y: 91, size: 5.6, rot: -2, box: INK, color: YEL, scale: slam(f - 6 * 24, 5) }) : '') + scan(0.5);
       }
+      const t = T0 + f / 60;
+      if (t >= B(320) && t < B(336)) return inputOver(f - Math.round((B(320) - T0) * 60));
       return '';
     },
   };

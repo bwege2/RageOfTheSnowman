@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Music and the sounds of the game under a rendered film, then the finished file:   node tools/promo-sound.mjs pylon|rage|arcade
+// Music and the sounds of the game under a rendered film, then the finished file:   node tools/promo-sound.mjs pylon|rage|arcade|arcade30
 // Songs are Suno files that stay out of the repository (.work/musik). Output: release/promo/<film>.mp4
 import { execFileSync } from 'node:child_process'; import { copyFileSync, readFileSync, mkdirSync } from 'node:fs';
 const film = process.argv[2] ?? 'pylon', dir = '.work/promo', SR = 48000, M = '.work/musik/';
@@ -8,12 +8,14 @@ const read = (f, from = 0, len) => { const r = execFileSync('ffmpeg', ['-v', 'er
 const PLAN = {
   pylon: { len: 66, music: [['Look at My Pylon.mp3', 64, 66, 0]], sfx: 0.34, skip: 1 },
   arcade: { len: 146, music: [['Rage My Little Snowman.mp3', 0, 143.2, 0]], sfx: 0.3 },
+  // one unbroken piece from beat 284 to the end of the song; it starts on a kick, so it must not fade in
+  arcade30: { len: 143.2 - 113.658, music: [['Rage My Little Snowman.mp3', 113.658, 143.2 - 113.658, 0]], sfx: 0.3, fadeIn: 0.003 },
   rage: { len: 29.95, music: [['Rage My Little Snowman.mp3', 4.858, 2.4, 0], ['Rage My Little Snowman.mp3', 9.658, 2.4, 2.4], ['Rage My Little Snowman.mp3', 12.858, 4.8, 4.8], ['Rage My Little Snowman.mp3', 17.858, 1.6, 9.6], ['Rage My Little Snowman.mp3', 99.658, 1.6 + 14.4, 11.2], ['Rage My Little Snowman.mp3', 139.858, 2.75, 27.2]], sfx: 0.34 },
 }[film];
 const N = Math.round(PLAN.len * SR), out = new Float32Array(N * 2), FX = new Float32Array(N * 2), fade = 0.02;
 for (const [f, from, len, at] of PLAN.music) {
   const pre = at > 0 ? fade : 0, x = read(M + f, from - pre, len + pre + fade), o = Math.round((at - pre) * SR), n = x.length / 2, F = Math.round(2 * fade * SR);
-  for (let i = 0; i < n; i++) { const g = Math.min(1, at > 0 ? i / F : i / (SR * 0.12), (n - i) / F), k = o + i; if (k >= 0 && k < N) { out[k * 2] += x[i * 2] * g; out[k * 2 + 1] += x[i * 2 + 1] * g; } }
+  for (let i = 0; i < n; i++) { const g = Math.min(1, at > 0 ? i / F : i / (SR * (PLAN.fadeIn ?? 0.12)), (n - i) / F), k = o + i; if (k >= 0 && k < N) { out[k * 2] += x[i * 2] * g; out[k * 2 + 1] += x[i * 2 + 1] * g; } }
 }
 const man = JSON.parse(readFileSync('public/audio/sfx.json')), cache = new Map(), used = new Map(); let count = 0;
 for (const e of JSON.parse(readFileSync(`${dir}/${film}.sounds.json`))) {
