@@ -12,7 +12,13 @@ import type { FighterDef, Loadout, World } from '../sim/types.ts';
 import { logoSvg } from '../ui/skin/logo.ts';
 
 export interface Cam { x?: number; y?: number; z?: number; dist?: number; yaw?: number; pitch?: number; roll?: number; fov?: number }
-export interface Live { scene: FightScene; w: World; f: number; n: number; extras: FighterView[]; props: Record<string, THREE.Object3D>; mem: Record<string, number> }
+export interface Live {
+  scene: FightScene; w: World; f: number; n: number; extras: FighterView[]; props: Record<string, THREE.Object3D>; mem: Record<string, number>;
+  /** a layer between picture and words that lives as long as the shot: built in setup, changed in pose */
+  ui: HTMLElement;
+  /** a picture of the scene in another size, e.g. a portrait; prepare places the people */
+  shoot: (w: number, h: number, cam: Cam, prepare?: () => void) => HTMLCanvasElement;
+}
 export interface Shot {
   /** seconds */
   at: number; to: number;
@@ -20,7 +26,9 @@ export interface Shot {
   /** scripts "0:RA;20:SP+D*10"; ticks count from the start of the script */
   a?: string; b?: string; rage?: number; hp?: [number?, number?]; seed?: number;
   /** which event has to happen `lead` frames after the cut */
-  beat?: { e: 'hit' | 'cineHit' | 'parry' | 'block' | 'ko' | 'proj'; n?: number; last?: boolean; lead: number };
+  beat?: { e: 'hit' | 'cineHit' | 'parry' | 'block' | 'ko' | 'proj' | 'state' | 'trait'; s?: string; counter?: number; n?: number; last?: boolean; lead: number };
+  /** changes the fresh world before anything happens, e.g. the clock or the gauges */
+  prep?: (w: World) => void;
   hud?: boolean;
   /** posed instead of fought */
   still?: boolean; extras?: { def: FighterDef; cone?: boolean }[]; cones?: boolean;
@@ -28,7 +36,7 @@ export interface Shot {
   pose?: (l: Live) => void;
   /** HTML on top, p = frame since the cut, n = frames of the shot */
   over?: (p: number, n: number) => string;
-  setup?: (l: Live) => void;
+  setup?: (l: Live) => void | Promise<void>;
 }
 export interface Film { len: number; shots: Shot[]; over?: (f: number) => string }
 

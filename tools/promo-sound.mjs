@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Music and the sounds of the game under a rendered film, then the finished file:   node tools/promo-sound.mjs pylon|rage
+// Music and the sounds of the game under a rendered film, then the finished file:   node tools/promo-sound.mjs pylon|rage|arcade
 // Songs are Suno files that stay out of the repository (.work/musik). Output: release/promo/<film>.mp4
 import { execFileSync } from 'node:child_process'; import { copyFileSync, readFileSync, mkdirSync } from 'node:fs';
 const film = process.argv[2] ?? 'pylon', dir = '.work/promo', SR = 48000, M = '.work/musik/';
@@ -7,6 +7,7 @@ const read = (f, from = 0, len) => { const r = execFileSync('ffmpeg', ['-v', 'er
 // [file, from, length, where in the film]; pieces are cut on the beat and overlap a little. skip: seconds cut off the front of picture and sound
 const PLAN = {
   pylon: { len: 66, music: [['Look at My Pylon.mp3', 64, 66, 0]], sfx: 0.34, skip: 1 },
+  arcade: { len: 146, music: [['Rage My Little Snowman.mp3', 0, 143.2, 0]], sfx: 0.3 },
   rage: { len: 29.95, music: [['Rage My Little Snowman.mp3', 4.858, 2.4, 0], ['Rage My Little Snowman.mp3', 9.658, 2.4, 2.4], ['Rage My Little Snowman.mp3', 12.858, 4.8, 4.8], ['Rage My Little Snowman.mp3', 17.858, 1.6, 9.6], ['Rage My Little Snowman.mp3', 99.658, 1.6 + 14.4, 11.2], ['Rage My Little Snowman.mp3', 139.858, 2.75, 27.2]], sfx: 0.34 },
 }[film];
 const N = Math.round(PLAN.len * SR), out = new Float32Array(N * 2), FX = new Float32Array(N * 2), fade = 0.02;
